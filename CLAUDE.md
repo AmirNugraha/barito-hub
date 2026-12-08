@@ -50,7 +50,9 @@ Petunjuk tetap untuk Claude Code di repositori ini. Baca file ini di awal setiap
 - Tes: `php artisan test` atau `./vendor/bin/pest`. Saat memperbaiki, jalankan dulu hanya tes yang gagal.
 - Analisis statis: `./vendor/bin/phpstan analyse`
 - Gaya kode: `./vendor/bin/pint`
-- Lokal: Laragon, folder `hub-barito`, alamat `http://hub-barito.test`
+- Lokal: Laragon, folder `barito-hub`, alamat `http://barito-hub.test` (diputuskan saat S0; dokumen rancangan menyebut `hub-barito`)
+- PHP lokal saat ini 8.3 (Laragon belum punya 8.5); `composer.json` memakai `"php": "^8.3"`, dan CI menguji PHP 8.5 serta 8.3. Jangan memakai fitur khusus PHP 8.4/8.5 selama lokal masih 8.3.
+- Biner Laragon belum ada di PATH shell Claude Code: pakai `C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe`, `C:\laragon\bin\composer\composer.phar`, dan `C:\laragon\bin\nodejs\node-v22`.
 
 ## Definition of Done (setiap sprint)
 1. Pint, Larastan, dan seluruh tes Pest lulus. Cakupan minimal 70% pada folder Actions dan Infrastructure.
