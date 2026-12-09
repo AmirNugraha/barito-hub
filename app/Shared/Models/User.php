@@ -2,7 +2,10 @@
 
 namespace App\Shared\Models;
 
+use App\Shared\Events\TwoFactorChanged;
 use Database\Factories\UserFactory;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use SensitiveParameter;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -24,15 +30,19 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $google_id
  * @property string|null $avatar_url
  * @property bool $is_active
+ * @property bool $is_emergency_admin
+ * @property string|null $password
+ * @property string|null $two_factor_secret
+ * @property list<string>|null $two_factor_recovery_codes
  * @property Carbon|null $last_login_at
  */
 #[Fillable(['name', 'email', 'nip', 'unit_id', 'google_id', 'avatar_url', 'is_active', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 #[UseFactory(UserFactory::class)]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, LogsActivity, Notifiable;
 
     public const ROLE_ADMINISTRATOR = 'administrator';
 
@@ -61,6 +71,7 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_emergency_admin' => 'boolean',
             'password' => 'hashed',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
@@ -91,5 +102,62 @@ class User extends Authenticatable implements FilamentUser
             'admin' => $this->isAdministrator() || $this->isServiceOperator(),
             default => false,
         };
+    }
+
+    /**
+     * TOTP (Filament app authentication) memakai kolom terenkripsi two_factor_*.
+     */
+    public function hasAppAuthentication(): bool
+    {
+        return filled($this->two_factor_secret);
+    }
+
+    public function getAppAuthenticationSecret(): ?string
+    {
+        return $this->two_factor_secret;
+    }
+
+    public function saveAppAuthenticationSecret(#[SensitiveParameter] ?string $secret): void
+    {
+        $wasEnabled = $this->hasAppAuthentication();
+
+        $this->forceFill(['two_factor_secret' => $secret])->save();
+
+        if ($wasEnabled !== $this->hasAppAuthentication()) {
+            TwoFactorChanged::dispatch($this, $this->hasAppAuthentication() ? 'enabled' : 'disabled');
+        }
+    }
+
+    public function getAppAuthenticationHolderName(): string
+    {
+        return $this->email;
+    }
+
+    /**
+     * @return array<string>|null kode pemulihan dalam bentuk hash
+     */
+    public function getAppAuthenticationRecoveryCodes(): ?array
+    {
+        return $this->two_factor_recovery_codes;
+    }
+
+    /**
+     * @param  array<string>|null  $codes
+     */
+    public function saveAppAuthenticationRecoveryCodes(#[SensitiveParameter] ?array $codes): void
+    {
+        $this->forceFill(['two_factor_recovery_codes' => $codes === null ? null : array_values($codes)])->save();
+    }
+
+    /**
+     * Log audit hanya kolom identitas dan status; sandi dan rahasia 2FA tidak pernah dicatat.
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('user')
+            ->logOnly(['name', 'email', 'nip', 'unit_id', 'is_active', 'is_emergency_admin'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
     }
 }

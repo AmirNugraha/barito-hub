@@ -1,6 +1,6 @@
 # Kamus data Barito Hub
 
-Versi: S0 Fondasi (8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
+Versi: S3 Pengerasan dan backup (11 Desember 2026; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
 
 Kamus ini wajib diperbarui setiap kali ada migrasi baru. Basis data adalah MySQL 8 (atau MariaDB 10.6+) dengan charset `utf8mb4_unicode_ci`. Waktu disimpan dalam zona aplikasi `Asia/Makassar` (WITA).
 
@@ -40,10 +40,11 @@ Model: `App\Shared\Models\User`. Peran lewat `model_has_roles` (spatie/laravel-p
 | google_id | varchar(255) | ya | null | ID akun Google (diisi saat login pertama, S2), unik | Pribadi |
 | avatar_url | varchar(2048) | ya | null | URL foto profil Google | Pribadi |
 | is_active | tinyint(1) | tidak | 1 | 0 = tidak boleh login dan tidak bisa membuka panel | Internal |
+| is_emergency_admin | tinyint(1) | tidak | 0 | 1 = akun administrator darurat yang boleh masuk lewat `/masuk/darurat` (sandi + TOTP). Dibuat perintah `hub:emergency-admin`; paling banyak satu akun (S2, ADR 0003) | Internal |
 | email_verified_at | timestamp | ya | null | Bawaan Laravel | Internal |
-| password | varchar(255) | ya | null | Hash bcrypt; hanya untuk akun administrator darurat atau lokal. Pegawai login lewat Google | Rahasia |
-| two_factor_secret | text | ya | null | Rahasia TOTP, terenkripsi (`encrypted` cast); wajib untuk administrator dan operator (S2) | Rahasia |
-| two_factor_recovery_codes | text | ya | null | Kode pemulihan 2FA, terenkripsi (`encrypted:array`) | Rahasia |
+| password | varchar(255) | ya | null | Hash bcrypt; hanya dipakai akun bertanda `is_emergency_admin`. Pegawai login lewat Google | Rahasia |
+| two_factor_secret | text | ya | null | Rahasia TOTP, terenkripsi (`encrypted` cast). Wajib untuk pengguna panel `/admin` (administrator dan operator layanan); diisi lewat halaman setup MFA Filament | Rahasia |
+| two_factor_recovery_codes | text | ya | null | Hash bcrypt kode pemulihan 2FA, terenkripsi (`encrypted:array`); setiap kode sekali pakai | Rahasia |
 | last_login_at | timestamp | ya | null | Waktu login terakhir, diisi listener `RecordAppEvent` | Internal |
 | remember_token | varchar(100) | ya | null | Bawaan Laravel | Rahasia |
 | created_at, updated_at | timestamp | ya | | | Internal |
@@ -52,7 +53,7 @@ Indeks: unik `email`, `nip`, `google_id`; indeks `unit_id`.
 
 ### `app_events`: catatan kejadian (lapis 1)
 
-Model: `App\Shared\Models\AppEvent`. Ditulis hanya lewat kontrak `App\Shared\Contracts\EventRecorder` (implementasi `DatabaseEventRecorder`). **Hanya ditambah**: model menolak `update` dan `delete`. Retensi data mentah 12 bulan (perintah pembersihan menyusul bersama `event_stats_daily`).
+Model: `App\Shared\Models\AppEvent`. Ditulis hanya lewat kontrak `App\Shared\Contracts\EventRecorder` (implementasi `DatabaseEventRecorder`). **Hanya ditambah**: model menolak `update` dan `delete`. Baris yang lebih tua dari masa simpan (Pengaturan > Data, bawaan 12 bulan) dihapus hanya oleh `hub:prune-logs` setelah harinya direkap ke `event_stats_daily` (ADR 0004).
 
 | Kolom | Tipe | Null | Keterangan | Klasifikasi |
 | --- | --- | --- | --- | --- |
@@ -96,7 +97,158 @@ Jenis kejadian tambahan pada S1 (modul `hub`, pelaku = pengguna panel):
 | `role.changed` | `CreateUser`, `UpdateUser` | `before`, `after` (nama role) |
 | `catalog.viewed` | Beranda dibuka | `source` (`web`, `wordpress`, `qr`, `direct`) |
 | `service.viewed` | Halaman layanan dibuka | `service`, `source` |
-| `application.open_requested` | `/go/{slug}` | `service`, `source`, `reason` (`public` / `access_check_pending`); outcome `success` bila diteruskan, `denied` bila ditahan |
+| ~~`application.open_requested`~~ | `/go/{slug}` (S1) | Tidak dipakai lagi sejak S2; diganti `access.allowed` / `access.denied` |
+
+Jenis kejadian tambahan pada S2 (login dan akses):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `access.allowed` | hub | `/go/{slug}` lolos pemeriksaan (subjek = aplikasi, pelaku = pengguna atau tamu) | `service`, `source`, `result` |
+| `access.denied` | hub | `/go/{slug}` ditolak, outcome `denied` | `service`, `source`, `result` (`need_login`, `not_registered`, `role_denied`, `unit_denied`, `outside_office`, `unavailable`) |
+| `auth.login.failed` | hub | Penolakan login Google, akun darurat, atau TOTP (`LoginAudit`) | `method` (`google`/`emergency`), `reason` (lihat `login_logs.reason`), `email_hash` |
+| `auth.logout` | shared | `Illuminate\Auth\Events\Logout` | `guard` |
+| `auth.mfa.enabled`, `auth.mfa.disabled` | shared | Pengguna mengaktifkan atau mematikan TOTP sendiri | |
+| `user.mfa_reset` | hub | Administrator menekan **Reset 2FA** | |
+| `user.imported` | hub | Impor CSV pegawai | `created`, `updated`, `failed` (jumlah saja) |
+| `user.emergency_admin_set` | hub | Perintah `hub:emergency-admin` | `replaced_others` |
+| `settings.changed` | hub | Simpan menu Pengaturan | `group`, `changed_fields` (nama kolom saja) |
+| `office_ip.temporary_added`, `office_ip.temporary_removed` | hub | Tombol **Tambahkan IP saya saat ini** / hapus | `group`, `changed_fields` |
+| `office_ip.changed` | hub | Hasil DDNS berubah (`hub:refresh-office-ip`) | `host`, `had_previous` (IP tidak ditulis) |
+| `office_ip.refresh_failed` | hub | Nama host DDNS gagal dibaca; IP terakhir tetap dipakai | `host` |
+
+Jenis kejadian tambahan pada S3 (pengerasan, berkas, retensi, backup):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `system.error` | shared | Eksepsi tak tertangani (`RecordSystemError`), paling banyak 1 per menit per kelas | `exception` (nama kelas saja, tanpa pesan) |
+| `file.uploaded` | shared | `StoreUploadedFile` (subjek = `stored_files`) | `category`, `mime`, `size` |
+| `file.downloaded` | shared | `/berkas/{id}` untuk berkas internal atau terbatas (berkas umum tidak dicatat) | `category` |
+| `file.deleted` | shared | `DeleteStoredFile`, misalnya logo lama diganti | `category` |
+| `data.pruned` | shared | `hub:prune-logs`; outcome `failed` bila berhenti karena rekap gagal | `table`, `deleted`, `before` (tanggal batas), `retention_months` |
+| `backup.succeeded` | shared | `BackupWasSuccessful` | `disk`, `encrypted` |
+| `backup.unencrypted` | shared | Backup berhasil tanpa `BACKUP_ARCHIVE_PASSWORD` di production (outcome `failed`) | `disk` |
+| `backup.failed` | shared | `BackupHasFailed` | `disk`, `exception` (nama kelas saja) |
+| `backup.unhealthy` | shared | `UnhealthyBackupWasFound` (`backup:monitor`) | `disk`, `checks` |
+| `backup.cleanup_failed` | shared | `CleanupHasFailed` | `disk` |
+
+## Tabel log modul Hub (S2)
+
+### `click_logs`: klik tombol Buka
+
+Model: `App\Modules\Hub\Models\ClickLog`. Ditulis lewat kontrak `App\Shared\Contracts\ClickRecorder` (implementasi `DatabaseClickRecorder`) oleh listener `RecordApplicationClick`. Retensi sesuai Pengaturan > Data (bawaan 12 bulan). Setiap hari direkap ke `click_stats_daily` (`hub:rollup-daily` 00.30 WITA), lalu baris lewat masa simpan dihapus `hub:prune-logs` (02.00 WITA).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| service_id | bigint unsigned | tidak | ID layanan (tanpa FK agar log tetap utuh) | Internal |
+| application_id | bigint unsigned | tidak | ID aplikasi (tanpa FK) | Internal |
+| user_id | bigint unsigned | ya | ID pengguna; null = tamu | Internal |
+| source | varchar(20) | tidak | `web`, `wordpress`, `qr`, `direct` | Internal |
+| result | varchar(20) | tidak | Enum `AccessResult`: `allowed`, `need_login`, `not_registered`, `role_denied`, `unit_denied`, `outside_office`, `unavailable`. Dua nilai terakhir menambah Model data v1.4 (ADR 0003) | Internal |
+| ip_hash | char(64) | tidak | HMAC-SHA256 IP; IP mentah tidak disimpan | Internal |
+| clicked_at | timestamp | tidak | Waktu klik | Internal |
+
+Indeks: `clicked_at`, `(service_id, clicked_at)`, `(result, clicked_at)`, `(user_id, clicked_at)`.
+
+### `login_logs`: percobaan login
+
+Model: `App\Modules\Hub\Models\LoginLog`. Ditulis kelas `LoginAudit`. Retensi sesuai Pengaturan > Data (bawaan 12 bulan), dihapus `hub:prune-logs`. Jumlah login harian tetap tersedia di `event_stats_daily` (`auth.*`).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| user_id | bigint unsigned | ya | ID pengguna bila dikenali | Internal |
+| email_masked | varchar(100) | ya | Email tersamar, misalnya `bu***@gmail.com`; email utuh tidak disimpan | Pribadi |
+| email_hash | char(64) | ya | HMAC-SHA256 email huruf kecil, untuk mencocokkan percobaan berulang | Internal |
+| success | tinyint(1) | tidak | 1 = berhasil masuk | Internal |
+| reason | varchar(40) | ya | Alasan gagal: `google_disabled`, `google_failed`, `email_unverified`, `not_registered`, `google_id_mismatch`, `inactive`, `invalid_credentials`, `mfa_invalid`, `mfa_expired` | Internal |
+| method | varchar(20) | tidak | `google` atau `emergency` | Internal |
+| ip_hash | char(64) | ya | HMAC-SHA256 IP | Internal |
+| created_at | timestamp | ya | Waktu percobaan | Internal |
+
+Indeks: `created_at`, `(email_hash, created_at)`, `(user_id, created_at)`.
+
+## Tabel rekap harian (S3)
+
+Rekap disimpan **permanen**, tanpa IP dan tanpa id pengguna. Satu hari direkap ulang dengan cara dihapus lalu ditulis lagi dalam satu transaksi (idempoten). Hari yang log mentahnya sudah dibersihkan tidak direkap ulang (ADR 0004).
+
+### `click_stats_daily`: rekap klik per hari (modul Hub)
+
+Ditulis `App\Modules\Hub\Retention\ClickDailyRollup`.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| date | date | tidak | Tanggal WITA | Internal |
+| service_id | bigint unsigned | tidak | ID layanan (tanpa FK) | Internal |
+| application_id | bigint unsigned | tidak | ID aplikasi (tanpa FK) | Internal |
+| unit_id | bigint unsigned | ya | Unit pengguna saat direkap; null = tamu atau pengguna tanpa unit. **Tambahan atas Model data v1.4** agar laporan per seksi bertahan setelah log mentah dibersihkan | Internal |
+| source | varchar(20) | tidak | Sumber kunjungan | Internal |
+| result | varchar(20) | tidak | Hasil `AccessResult` | Internal |
+| total | int unsigned | tidak | Jumlah klik | Internal |
+
+Indeks: `(date, service_id)`, `(date, unit_id)`. Tidak unik karena `unit_id` bisa null.
+
+### `event_stats_daily`: rekap kejadian per hari
+
+Ditulis `App\Shared\Retention\EventDailyRollup`.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| date | date | tidak | Tanggal WITA | Internal |
+| event_type | varchar(100) | tidak | Jenis kejadian | Internal |
+| module | varchar(30) | tidak | Modul asal | Internal |
+| outcome | varchar(10) | tidak | `success`, `denied`, `failed` | Internal |
+| total | int unsigned | tidak | Jumlah kejadian | Internal |
+| unique_actors | int unsigned | tidak | Jumlah pelaku berbeda (tamu tidak dihitung) | Internal |
+
+Indeks: unik `(date, event_type, module, outcome)`, `(event_type, date)`.
+
+### `daily_rollups`: buku catatan rekap
+
+Hari mana yang sudah selesai direkap per jenis rekap. `hub:prune-logs` hanya menghapus hari yang tercatat di sini.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| name | varchar(50) | tidak | Nama rekap: `click_logs`, `app_events` | Internal |
+| date | date | tidak | Tanggal yang direkap | Internal |
+| rows | int unsigned | tidak | Jumlah baris rekap yang ditulis | Internal |
+| completed_at | timestamp | tidak | Waktu rekap selesai | Internal |
+
+Indeks: unik `(name, date)`.
+
+## Tabel berkas (S3)
+
+### `stored_files`: metadata berkas unggahan
+
+Model: `App\Shared\Models\StoredFile` (UUID, soft delete). Isi berkas ada di disk privat `config('hub.files_disk')` (bawaan `local` = `storage/app/private`) dengan path `{kategori}/{YYYY}/{MM}/{uuid}.{ekstensi}`. Ditulis hanya lewat Action `StoreUploadedFile` dan dibaca lewat `/berkas/{id}` (`ServeStoredFile` + `StoredFilePolicy`).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | char(36) | tidak | UUID v7, kunci utama dan pengenal di URL | Internal |
+| category | varchar(40) | tidak | Enum `FileCategory`: `identity_logo`, `employee_import` | Internal |
+| classification | varchar(10) | tidak | Enum `FileClassification`: `umum`, `internal`, `terbatas` | Internal |
+| disk | varchar(40) | tidak | Nama disk Laravel | Internal |
+| path | varchar(255) | tidak | Path di disk (nama UUID, bukan nama asli) | Internal |
+| original_name | varchar(255) | tidak | Nama asli yang sudah dibersihkan; hanya metadata untuk unduhan | Internal |
+| mime | varchar(100) | tidak | MIME hasil deteksi isi berkas (finfo), bukan dari klien | Internal |
+| extension | varchar(10) | tidak | Ekstensi yang diizinkan kategori (`jpeg` dinormalkan ke `jpg`) | Internal |
+| size | bigint unsigned | tidak | Ukuran dalam byte (setelah sanitasi SVG) | Internal |
+| sha256 | char(64) | tidak | SHA-256 isi berkas yang disimpan | Internal |
+| owner_id | bigint unsigned | ya | Pengunggah (tanpa FK) | Internal |
+| fileable_type, fileable_id | varchar, bigint | ya | Pemilik polimorfik (dipakai mulai S4) | Internal |
+| created_at, updated_at, deleted_at | timestamp | ya | `deleted_at` = isi berkas sudah dihapus dari disk | Internal |
+
+Indeks: `(category, created_at)`, `owner_id`, `(fileable_type, fileable_id)`. Kolom sinkronisasi Google Drive ditunda ke Tahap 5 (ADR 0004).
+
+Aturan kategori:
+
+| Kategori | Ekstensi | Maks | Klasifikasi | Catatan |
+| --- | --- | --- | --- | --- |
+| `identity_logo` | png, jpg/jpeg, webp, svg | 1 MB | umum | SVG dibersihkan `SvgSanitizer`; gambar raster diperiksa `getimagesize` |
+| `employee_import` | csv | 1 MB | terbatas | Berkas impor sementara (`storage/app/private/imports`), dihapus setelah diproses dan tidak dicatat di `stored_files` |
 
 ## Tabel katalog (modul Hub, S1)
 
@@ -206,13 +358,26 @@ Indeks: `(is_active, starts_at, ends_at)`.
 
 ### spatie/laravel-activitylog: `activity_log`
 
-Mencatat perubahan isi data (nilai lama dan baru) untuk model yang memakai `LogsActivity`. Pada S0: `Unit` (`log_name = unit`). Pada S1: `Service` (`log_name = service`) dan `Application` (`log_name = application`). Hanya kolom fillable yang berubah; riwayat ini hanya terlihat oleh administrator.
+Mencatat perubahan isi data (nilai lama dan baru) untuk model yang memakai `LogsActivity`. Pada S0: `Unit` (`log_name = unit`). Pada S1: `Service` (`log_name = service`) dan `Application` (`log_name = application`). Pada S2: `User` (`log_name = user`; hanya name, email, nip, unit_id, is_active, is_emergency_admin, tanpa sandi dan 2FA) dan pengaturan (`log_name = settings`, ditulis Action `SettingsChange`, properti `group`, `old`, `attributes`). Dibaca lewat menu **Log audit** (khusus administrator). Hanya kolom fillable yang berubah; riwayat ini hanya terlihat oleh administrator.
 
 Kolom: id, log_name, description, subject_type, subject_id, event, causer_type, causer_id, properties (json: `old`, `attributes`), batch_uuid, timestamps.
 
 ### spatie/laravel-settings: `settings`
 
-Kolom: id, group, name, locked, payload (json), timestamps. Belum berisi data pada S0. Grup pengaturan (`office_networks`, aturan akses bawaan, identitas instansi) dibuat di S2.
+Kolom: id, group, name, locked, payload (json), timestamps. Diisi migrasi settings di `app/Modules/Hub/database/settings` (S2):
+
+| group | Kelas | name | Bawaan | Keterangan |
+| --- | --- | --- | --- | --- |
+| `office_network` | `OfficeNetworkSettings` | `ddns_host` | null | Nama host DDNS router kantor |
+| | | `ddns_ip`, `ddns_resolved_at` | null | IP hasil DDNS terakhir dan waktunya (ISO-8601), diisi `hub:refresh-office-ip` |
+| | | `manual_networks` | `[]` | Daftar `{cidr, label}` (IPv4/IPv6, CIDR) |
+| | | `temporary_ips` | `[]` | Daftar `{ip, label, expires_at, added_by}`; diabaikan setelah kedaluwarsa |
+| `access_defaults` | `AccessDefaultSettings` | `requires_login`, `network_scope` | true, `anywhere` | Aturan awal layanan baru |
+| `login` | `LoginSettings` | `google_enabled`, `session_lifetime` | true, 120 | Lama sesi dalam menit (15–720). 2FA tidak bisa dimatikan |
+| `data` | `DataSettings` | `click_log_retention_months`, `login_log_retention_months`, `event_retention_months` | 12, 12, 12 | Masa simpan log mentah `click_logs`, `login_logs`, `app_events` (3–60 bulan, S3). Rekap harian permanen |
+| `identity` | `IdentitySettings` | `institution_name`, `footer_text`, `privacy_url`, `support_contact`, `privacy_updated_at`, `logo_file_id` | BPDAS Barito, null, null, null, 2026-12-11, null | Identitas instansi. `privacy_url` kosong = `/tentang#privasi`. `logo_file_id` = UUID `stored_files` kategori `identity_logo` (S3) |
+
+Kredensial Google tidak disimpan di sini, hanya di `.env`.
 
 ## Tabel bawaan Laravel
 

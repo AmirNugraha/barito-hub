@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Login pegawai (S2). Kredensial hanya dari .env, tidak lewat menu Pengaturan.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
+    ],
+
 ];

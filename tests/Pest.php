@@ -38,14 +38,21 @@ function createAdministrator(array $attributes = []): User
 {
     test()->seed(RoleSeeder::class);
 
-    return User::factory()->administrator()->create($attributes);
+    // Panel /admin mewajibkan TOTP (AC07); pengguna panel di tes sudah mengaktifkannya.
+    return User::factory()->administrator()->withTwoFactor()->create($attributes);
 }
 
 function createUserWithRole(string $role, array $attributes = []): User
 {
     test()->seed(RoleSeeder::class);
 
-    return User::factory()->withRole($role)->create($attributes);
+    $factory = User::factory()->withRole($role);
+
+    if (in_array($role, [User::ROLE_ADMINISTRATOR, User::ROLE_SERVICE_OPERATOR], true)) {
+        $factory = $factory->withTwoFactor();
+    }
+
+    return $factory->create($attributes);
 }
 
 function createServiceOperator(Service ...$services): User

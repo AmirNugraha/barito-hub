@@ -37,3 +37,21 @@ arch('Livewire tidak memakai DB atau model secara langsung')
 arch('Policy modul Hub berupa kelas final')
     ->expect('App\Modules\Hub\Policies')
     ->toBeFinal();
+
+arch('Aturan akses berupa kelas final yang mengimplementasikan AccessRule')
+    ->expect('App\Modules\Hub\Access\Rules')
+    ->classes()
+    ->toBeFinal()
+    ->toImplement('App\Modules\Hub\Access\AccessRule');
+
+arch('Aturan akses tidak menyentuh request, sesi, atau DB secara langsung')
+    ->expect('App\Modules\Hub\Access')
+    ->not->toUse(['Illuminate\Http\Request', 'Illuminate\Support\Facades\DB', 'Illuminate\Support\Facades\Session', 'request', 'session']);
+
+arch('Kontrak bersama berupa interface')
+    ->expect('App\Shared\Contracts')
+    ->toBeInterfaces();
+
+arch('Stats tidak dipakai controller atau Livewire publik')
+    ->expect('App\Modules\Hub\Stats')
+    ->toOnlyBeUsedIn(['App\Modules\Hub\Stats', 'App\Modules\Hub\Filament']);

@@ -2,15 +2,17 @@
 
 namespace App\Modules\Hub\Filament;
 
+use App\Modules\Hub\Filament\Support\InitialsAvatarProvider;
+use App\Modules\Hub\Http\Middleware\ApplyLoginSettings;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -19,7 +21,12 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
- * Panel /admin untuk administrator (staf IT).
+ * Panel /admin untuk administrator dan operator layanan.
+ *
+ * Login bawaan Filament dimatikan: tamu diarahkan ke /masuk (Google) lewat rute
+ * bernama "login". TOTP wajib: pengguna panel tanpa TOTP diarahkan ke halaman
+ * aktivasi Filament sebelum bisa memakai panel (AC07). Kode TOTP saat login
+ * diminta di /masuk/verifikasi (ADR 0003).
  */
 final class AdminPanelProvider extends PanelProvider
 {
@@ -29,20 +36,21 @@ final class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->multiFactorAuthentication(
+                [AppAuthentication::make()->recoverable()->brandName(config('app.name'))],
+                isRequired: true,
+            )
             ->brandName(fn (): string => __('hub.brand'))
+            // Font dan avatar lokal: panel tidak memanggil layanan luar (UU PDP, CSP).
+            ->font('Inter Variable', url: fn (): string => asset('fonts/filament/filament/inter/index.css'), provider: LocalFontProvider::class)
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->colors([
                 'primary' => Color::Emerald,
             ])
-            ->discoverResources(in: __DIR__.'/Resources', for: 'App\\Modules\\Hub\\Filament\\Resources')
-            ->discoverPages(in: __DIR__.'/Pages', for: 'App\\Modules\\Hub\\Filament\\Pages')
-            ->pages([
-                Dashboard::class,
-            ])
-            ->widgets([
-                AccountWidget::class,
-            ])
+            ->discoverResources(in: __DIR__.'/Resources', for: 'App\Modules\Hub\Filament\Resources')
+            ->discoverPages(in: __DIR__.'/Pages', for: 'App\Modules\Hub\Filament\Pages')
             ->middleware([
+                ApplyLoginSettings::class,
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

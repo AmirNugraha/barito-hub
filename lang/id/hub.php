@@ -7,6 +7,7 @@ return [
     'navigation' => [
         'catalog' => 'Katalog',
         'organization' => 'Organisasi',
+        'system' => 'Sistem',
     ],
 
     'unit_types' => [
@@ -169,6 +170,50 @@ return [
             'unknown_role' => 'Peran tidak dikenal.',
             'self_lockout' => 'Anda tidak bisa mencabut peran administrator atau menonaktifkan akun sendiri.',
         ],
+        'two_factor' => [
+            'column' => '2FA',
+            'reset' => 'Reset 2FA',
+            'reset_confirm' => 'Pengguna harus mendaftarkan ulang aplikasi autentikator saat masuk berikutnya. Lanjutkan?',
+            'reset_done' => 'Verifikasi dua langkah direset.',
+        ],
+        'import' => [
+            'action' => 'Impor CSV',
+            'file' => 'Berkas CSV',
+            'file_help' => 'Kolom: nama, nip, email, kode_unit. Pemisah koma atau titik koma. Maksimal 1 MB.',
+            'sample' => 'Unduh contoh CSV',
+            'done' => 'Impor selesai: :created dibuat, :updated diperbarui, :failed gagal.',
+            'download_failures' => 'Unduh daftar baris gagal',
+            'failures_title' => 'Baris yang gagal',
+            'failure_line' => 'Baris :line (:email): :errors',
+            'unreadable' => 'Berkas tidak dapat dibaca.',
+            'bad_header' => 'Baris pertama harus berisi kolom: :columns.',
+            'too_many' => 'Berkas melebihi :max baris. Bagi menjadi beberapa berkas.',
+            'unknown_unit' => 'Kode unit ":code" tidak dikenal.',
+            'invalid_nip' => 'NIP harus 18 digit angka.',
+            'duplicate_email' => 'Email sama dengan baris :line.',
+            'duplicate_nip' => 'NIP sama dengan baris :line.',
+            'nip_taken' => 'NIP sudah dipakai pegawai lain.',
+        ],
+    ],
+
+    'audit' => [
+        'nav' => 'Log audit',
+        'model' => 'catatan audit',
+        'plural' => 'Log audit',
+        'fields' => [
+            'created_at' => 'Waktu',
+            'log_name' => 'Jenis',
+            'event' => 'Kejadian',
+            'subject' => 'Subjek',
+            'causer' => 'Oleh',
+            'description' => 'Keterangan',
+            'changes' => 'Perubahan',
+            'old' => 'Sebelum',
+            'new' => 'Sesudah',
+            'from' => 'Dari tanggal',
+            'until' => 'Sampai tanggal',
+        ],
+        'system' => 'Sistem',
     ],
 
     'qr_page' => [

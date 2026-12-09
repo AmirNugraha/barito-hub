@@ -8,6 +8,7 @@ use App\Shared\Models\User;
 use App\Shared\Support\IdentifierHasher;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 
 /**
  * Listener terpusat: menerjemahkan event framework dan domain menjadi catatan
@@ -22,8 +23,10 @@ final class RecordAppEvent
      */
     public const EVENTS = [
         Login::class,
+        Logout::class,
         Failed::class,
         UnitChanged::class,
+        TwoFactorChanged::class,
     ];
 
     public function __construct(
@@ -35,7 +38,9 @@ final class RecordAppEvent
     {
         match (true) {
             $event instanceof Login => $this->onLogin($event),
+            $event instanceof Logout => $this->onLogout($event),
             $event instanceof Failed => $this->onFailed($event),
+            $event instanceof TwoFactorChanged => $this->onTwoFactorChanged($event),
             $event instanceof UnitChanged => $this->onUnitChanged($event),
             default => null,
         };
@@ -53,6 +58,32 @@ final class RecordAppEvent
             outcome: EventOutcome::Success,
             actor: $event->user,
             metadata: ['guard' => $event->guard, 'remember' => $event->remember],
+        );
+    }
+
+    private function onLogout(Logout $event): void
+    {
+        if ($event->user === null) {
+            return;
+        }
+
+        $this->recorder->record(
+            type: 'auth.logout',
+            module: 'shared',
+            outcome: EventOutcome::Success,
+            actor: $event->user,
+            metadata: ['guard' => $event->guard],
+        );
+    }
+
+    private function onTwoFactorChanged(TwoFactorChanged $event): void
+    {
+        $this->recorder->record(
+            type: 'auth.mfa.'.$event->action,
+            module: 'shared',
+            outcome: EventOutcome::Success,
+            subject: $event->user,
+            actor: $event->user,
         );
     }
 

@@ -3,6 +3,7 @@
 namespace App\Modules\Hub\Filament\Resources\Services\Schemas;
 
 use App\Modules\Hub\Enums\NetworkScope;
+use App\Modules\Hub\Settings\AccessDefaultSettings;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
 use Filament\Forms\Components\CheckboxList;
@@ -24,11 +25,11 @@ final class AccessRulesFields
         return [
             Toggle::make('requires_login')
                 ->label(__('hub.access.requires_login'))
-                ->default(true),
+                ->default(fn (): bool => app(AccessDefaultSettings::class)->requires_login),
             Select::make('network_scope')
                 ->label(__('hub.access.network_scope'))
                 ->options(NetworkScope::class)
-                ->default(NetworkScope::Anywhere->value)
+                ->default(fn (): string => app(AccessDefaultSettings::class)->network_scope)
                 ->required(),
             CheckboxList::make('allowed_roles')
                 ->label(__('hub.access.allowed_roles'))

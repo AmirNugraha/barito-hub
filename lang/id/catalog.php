@@ -8,7 +8,7 @@ return [
     'nav_label' => 'Navigasi utama',
     'nav_home' => 'Beranda',
     'nav_about' => 'Tentang',
-    'footer' => '© :year BPDAS Barito, Kementerian Kehutanan.',
+    'footer' => '© :year :institution, Kementerian Kehutanan.',
 
     'heading' => 'Layanan BPDAS Barito',
     'tagline' => 'Temukan dan buka layanan serta aplikasi instansi dari satu tempat.',
@@ -44,8 +44,6 @@ return [
     'guide_link' => 'Buka panduan atau SOP',
     'tags' => 'Kata kunci',
 
-    'pending_title' => 'Pemeriksaan akses segera tersedia',
-    'pending_body' => 'Aplikasi :application memerlukan login atau hanya dapat dibuka dari jaringan kantor. Fitur login pegawai sedang disiapkan; untuk sementara silakan buka aplikasi melalui alamat yang biasa Anda gunakan atau hubungi operator layanan.',
     'back_to_service' => 'Kembali ke :service',
 
     'about_title' => 'Tentang Barito Hub',
@@ -57,8 +55,6 @@ return [
         'Tombol Buka selalu membuka aplikasi di tab baru.',
         'Login pegawai memakai akun Google yang sudah didaftarkan staf IT.',
     ],
-    'about_privacy_title' => 'Privasi',
-    'about_privacy' => 'Barito Hub mencatat kunjungan dan klik untuk statistik layanan. Alamat IP disimpan dalam bentuk tersamar (hash), bukan alamat aslinya. Data disimpan di server di Indonesia dan tidak dibagikan ke pihak lain.',
     'about_help_title' => 'Bantuan',
     'about_help' => 'Bila menemukan masalah atau ingin mengusulkan layanan baru, hubungi staf IT BPDAS Barito atau operator layanan terkait.',
 

@@ -1,6 +1,6 @@
 # ADR 0002: Katalog tanpa URL aplikasi, `allowed_units` di aplikasi, dan placeholder `/go`
 
-- Status: Diterima
+- Status: Diterima; keputusan 3 (placeholder `/go`) digantikan [ADR 0003](0003-login-google-totp-dan-aturan-akses.md) pada S2
 - Tanggal: 8 Desember 2026
 - Sprint: S1 Katalog (Tahap 1, v1.0)
 - Acuan: `docs/RANCANGAN-TEKNIS.md` v1.4, F04, F07, AC01, AC04, AC06, AC08; tabel Model data

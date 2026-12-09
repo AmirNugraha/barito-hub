@@ -16,12 +16,12 @@ beforeEach(function () {
     Filament::setCurrentPanel('admin');
 });
 
-it('mengarahkan tamu ke halaman login', function () {
-    $this->get('/admin')->assertRedirect('/admin/login');
+it('mengarahkan tamu ke halaman /masuk', function () {
+    $this->get('/admin')->assertRedirect('/masuk');
 });
 
-it('menampilkan halaman login /admin', function () {
-    $this->get('/admin/login')->assertOk();
+it('tidak lagi menyediakan login sandi bawaan Filament', function () {
+    $this->get('/admin/login')->assertNotFound();
 });
 
 it('membuka dashboard dan menu Unit kerja untuk administrator', function () {

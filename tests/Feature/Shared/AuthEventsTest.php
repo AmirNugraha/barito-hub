@@ -3,21 +3,19 @@
 use App\Shared\Enums\EventOutcome;
 use App\Shared\Models\AppEvent;
 use App\Shared\Support\IdentifierHasher;
-use Filament\Auth\Pages\Login;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Auth;
 
 beforeEach(function () {
     Filament::setCurrentPanel('admin');
 });
 
-it('mencatat auth.login.success dan memperbarui last_login_at saat login /admin berhasil', function () {
-    $admin = createAdministrator(['email' => 'admin@example.test', 'password' => 'sandi-benar-123']);
+it('mencatat auth.login.success dan memperbarui last_login_at saat login berhasil', function () {
+    $admin = createAdministrator(['email' => 'admin@example.test', 'password' => 'sandi-benar-123', 'is_emergency_admin' => true]);
 
-    Livewire::test(Login::class)
-        ->fillForm(['email' => 'admin@example.test', 'password' => 'sandi-benar-123'])
-        ->call('authenticate')
-        ->assertHasNoFormErrors();
+    $this->post('/masuk/darurat', ['email' => 'admin@example.test', 'password' => 'sandi-benar-123']);
+    $this->post('/masuk/verifikasi', ['code' => AppAuthentication::make()->getCurrentCode($admin)]);
 
     $this->assertAuthenticatedAs($admin);
 
@@ -33,10 +31,8 @@ it('mencatat auth.login.success dan memperbarui last_login_at saat login /admin 
 it('mencatat auth.login.failed tanpa email mentah dan tanpa sandi', function () {
     createAdministrator(['email' => 'admin@example.test', 'password' => 'sandi-benar-123']);
 
-    Livewire::test(Login::class)
-        ->fillForm(['email' => 'admin@example.test', 'password' => 'sandi-salah-999'])
-        ->call('authenticate')
-        ->assertHasFormErrors(['email']);
+    // Listener Shared menangani event Failed bawaan Laravel (misalnya Auth::attempt).
+    expect(Auth::guard('web')->attempt(['email' => 'admin@example.test', 'password' => 'sandi-salah-999']))->toBeFalse();
 
     $this->assertGuest();
 
@@ -51,9 +47,8 @@ it('mencatat auth.login.failed tanpa email mentah dan tanpa sandi', function () 
 });
 
 it('mencatat percobaan login dengan email yang tidak terdaftar', function () {
-    Livewire::test(Login::class)
-        ->fillForm(['email' => 'tidak.ada@example.test', 'password' => 'apa-saja'])
-        ->call('authenticate');
+    // Listener Shared menangani event Failed bawaan Laravel (misalnya Auth::attempt).
+    expect(Auth::guard('web')->attempt(['email' => 'tidak.ada@example.test', 'password' => 'apa-saja']))->toBeFalse();
 
     $event = AppEvent::query()->where('event_type', 'auth.login.failed')->sole();
 

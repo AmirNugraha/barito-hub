@@ -1,0 +1,11 @@
+# Aturan OWASP ZAP baseline untuk CI (format: id<TAB>IGNORE|WARN|FAIL<TAB>alasan).
+# Job CI gagal bila ada temuan risiko High (riskcode 3), apa pun isi berkas ini.
+# Setiap aturan yang diabaikan punya alasan dan bukti di docs/keamanan/daftar-periksa-bssn.md.
+10035	IGNORE	(HSTS: CI memindai lewat HTTP lokal; HSTS dikirim hanya lewat HTTPS dan diuji di SecurityTest)
+10011	IGNORE	(Cookie tanpa Secure: CI memakai HTTP; SESSION_SECURE_COOKIE=true di production, diuji di SecurityTest)
+10055	WARN	(CSP: unsafe-eval untuk Alpine dan unsafe-inline untuk style Filament; diterima, lihat ADR 0004)
+10027	IGNORE	(Komentar di JS bawaan Livewire/Alpine/Filament, bukan kode aplikasi)
+10096	IGNORE	(Angka mirip timestamp di aset JS hasil build)
+10109	IGNORE	(Informasi: aplikasi web modern)
+10049	IGNORE	(Informasi: status cache konten)
+90004	WARN	(Isolasi situs Spectre: COOP sudah same-origin; COEP/CORP tidak dipakai karena tidak ada konten lintas origin)

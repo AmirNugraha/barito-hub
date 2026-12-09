@@ -1,5 +1,10 @@
 <?php
 
+use App\Modules\Hub\Settings\AccessDefaultSettings;
+use App\Modules\Hub\Settings\DataSettings;
+use App\Modules\Hub\Settings\IdentitySettings;
+use App\Modules\Hub\Settings\LoginSettings;
+use App\Modules\Hub\Settings\OfficeNetworkSettings;
 use Spatie\LaravelSettings\SettingsCasts\DateTimeInterfaceCast;
 use Spatie\LaravelSettings\SettingsCasts\DateTimeZoneCast;
 use Spatie\LaravelSettings\SettingsRepositories\DatabaseSettingsRepository;
@@ -12,7 +17,11 @@ return [
      * put them (manually) here.
      */
     'settings' => [
-
+        OfficeNetworkSettings::class,
+        AccessDefaultSettings::class,
+        LoginSettings::class,
+        DataSettings::class,
+        IdentitySettings::class,
     ],
 
     /*
@@ -26,7 +35,7 @@ return [
      * a custom defined path when running the command.
      */
     'migrations_paths' => [
-        database_path('settings'),
+        app_path('Modules/Hub/database/settings'),
     ],
 
     /*

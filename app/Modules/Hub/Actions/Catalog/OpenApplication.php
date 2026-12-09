@@ -2,60 +2,62 @@
 
 namespace App\Modules\Hub\Actions\Catalog;
 
+use App\Modules\Hub\Access\AccessContext;
+use App\Modules\Hub\Access\CheckServiceAccess;
 use App\Modules\Hub\Catalog\VisitSource;
+use App\Modules\Hub\Enums\AccessResult;
+use App\Modules\Hub\Events\ApplicationOpened;
 use App\Modules\Hub\Models\Application;
-use App\Shared\Contracts\EventRecorder;
-use App\Shared\Enums\EventOutcome;
-use Illuminate\Database\Eloquent\Builder;
+use App\Shared\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Events\Dispatcher;
 
 /**
- * Placeholder /go/{slug} untuk S1 (ADR 0002). Hanya aplikasi yang sepenuhnya
- * publik (tanpa login, dari mana saja, tanpa batas peran atau unit) yang
- * langsung diteruskan. Aplikasi lain menunggu rangkaian AccessRule di S2 dan
- * URL-nya tidak dibuka. Setiap permintaan dicatat beserta sumbernya.
+ * Tombol Buka (/go/{slug}). Urutan pemeriksaan (AC03):
+ * 1. aplikasi dan layanan aktif (bila tidak: unavailable);
+ * 2. rangkaian AccessRule: login, terdaftar, peran, unit, jaringan kantor.
+ * Setiap hasil memicu ApplicationOpened yang mencatat click_logs dan app_events.
  */
 final class OpenApplication
 {
-    public const REASON_PUBLIC = 'public';
-
-    public const REASON_PENDING = 'access_check_pending';
-
     public function __construct(
-        private readonly EventRecorder $events,
+        private readonly CheckServiceAccess $check,
         private readonly VisitSource $source,
+        private readonly Dispatcher $dispatcher,
     ) {}
 
-    public function __invoke(string $slug): OpenDecision
+    public function __invoke(string $slug, ?Authenticatable $user, ?string $ip): OpenDecision
     {
-        $application = Application::query()
+        $user = $user instanceof User ? $user : null;
+
+        $application = Application::withTrashed()
             ->where('slug', $slug)
-            ->where('is_active', true)
-            ->whereHas('service', fn (Builder $q) => $q->where('is_active', true)->whereNull('deleted_at'))
-            ->with('service')
+            ->with(['service' => fn ($query) => $query->withTrashed()])
             ->firstOrFail();
 
-        $public = $application->effectiveAccess()->isPublic();
-        $reason = $public ? self::REASON_PUBLIC : self::REASON_PENDING;
+        $result = $this->isAvailable($application)
+            ? ($this->check)(new AccessContext($application->effectiveAccess(), $user, $ip))->result
+            : AccessResult::Unavailable;
 
-        $this->events->record(
-            'application.open_requested',
-            'hub',
-            $public ? EventOutcome::Success : EventOutcome::Denied,
-            $application,
-            metadata: [
-                'service' => $application->service->slug,
-                'source' => $this->source->current()->value,
-                'reason' => $reason,
-            ],
-        );
+        $this->dispatcher->dispatch(new ApplicationOpened($application, $user, $this->source->current(), $result));
 
         return new OpenDecision(
+            result: $result,
             applicationName: $application->name,
             serviceName: $application->service->name,
             serviceSlug: $application->service->slug,
-            redirectUrl: $public ? $this->absolute($application->url) : null,
-            reason: $reason,
+            redirectUrl: $result->allowed() ? $this->absolute($application->url) : null,
         );
+    }
+
+    private function isAvailable(Application $application): bool
+    {
+        $service = $application->service;
+
+        return $application->is_active
+            && ! $application->trashed()
+            && $service->is_active
+            && ! $service->trashed();
     }
 
     private function absolute(string $url): string

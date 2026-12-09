@@ -1,17 +1,46 @@
 <?php
 
+use App\Modules\Hub\Http\Controllers\AccessDeniedController;
+use App\Modules\Hub\Http\Controllers\Auth\EmergencyLoginController;
+use App\Modules\Hub\Http\Controllers\Auth\GoogleLoginController;
+use App\Modules\Hub\Http\Controllers\Auth\LoginPageController;
+use App\Modules\Hub\Http\Controllers\Auth\LogoutController;
+use App\Modules\Hub\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Modules\Hub\Http\Controllers\GoController;
 use App\Modules\Hub\Livewire\Home;
 use App\Modules\Hub\Livewire\ServicePage;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Sisi pengguna Hub. Katalog terbuka tanpa login (K6).
+| Sisi pengguna Hub. Katalog terbuka tanpa login (K6); /go memeriksa akses.
+| Batas laju didefinisikan di HubServiceProvider: go 60/menit, login 5/menit.
 */
 
 Route::middleware('web')->group(function (): void {
     Route::livewire('/', Home::class)->name('home');
     Route::livewire('/layanan/{slug}', ServicePage::class)->name('services.show');
     Route::view('/tentang', 'hub::about')->name('about');
-    Route::get('/go/{slug}', GoController::class)->name('go');
+    Route::get('/go/{slug}', GoController::class)->middleware('throttle:go')->name('go');
+    Route::get('/akses-ditolak', AccessDeniedController::class)->name('access.denied');
+
+    Route::middleware('guest')->group(function (): void {
+        Route::get('/masuk', LoginPageController::class)->name('login');
+
+        Route::middleware('throttle:login-google')->group(function (): void {
+            Route::get('/auth/google/redirect', [GoogleLoginController::class, 'redirect'])->name('login.google');
+            Route::get('/auth/google/callback', [GoogleLoginController::class, 'callback'])->name('login.google.callback');
+        });
+
+        Route::get('/masuk/darurat', [EmergencyLoginController::class, 'show'])->name('login.emergency');
+        Route::post('/masuk/darurat', [EmergencyLoginController::class, 'store'])
+            ->middleware('throttle:login')
+            ->name('login.emergency.store');
+
+        Route::get('/masuk/verifikasi', [TwoFactorChallengeController::class, 'show'])->name('login.two-factor');
+        Route::post('/masuk/verifikasi', [TwoFactorChallengeController::class, 'store'])
+            ->middleware('throttle:login')
+            ->name('login.two-factor.store');
+    });
+
+    Route::post('/keluar', LogoutController::class)->middleware('auth')->name('logout');
 });

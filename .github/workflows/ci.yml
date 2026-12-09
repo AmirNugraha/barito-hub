@@ -107,6 +107,11 @@ jobs:
           php artisan migrate:rollback --force
           php artisan migrate --seed --force
           php artisan db:seed --force
+          # Rekap dan retensi di MySQL, dua kali (idempoten).
+          php artisan hub:rollup-daily
+          php artisan hub:prune-logs
+          php artisan hub:rollup-daily
+          php artisan hub:prune-logs
 
       # Semua tes (Arch, Unit, Feature); cakupan minimal 70% diukur pada Actions dan Infrastructure.
       - name: Pest dengan batas cakupan
@@ -126,6 +131,10 @@ jobs:
       - name: npm ci
         run: npm ci
 
+      # BSSN kategori i: paket JavaScript tanpa kerentanan tingkat tinggi.
+      - name: npm audit
+        run: npm audit --audit-level=high
+
       - name: npm run build
         run: npm run build
 
@@ -134,3 +143,70 @@ jobs:
           name: public-build
           path: public/build
           retention-days: 7
+
+  # AC11: pemindaian pasif OWASP ZAP terhadap aplikasi yang berjalan dengan
+  # konfigurasi production (data contoh, SQLite). Gagal bila ada temuan High.
+  # Pemindaian penuh (aktif) dijalankan manual ke staging, lihat
+  # docs/keamanan/daftar-periksa-bssn.md.
+  zap:
+    name: OWASP ZAP baseline
+    runs-on: ubuntu-latest
+    needs: [assets]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl, pdo_sqlite, zip, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: composer install
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-build
+          path: public/build
+
+      - name: Siapkan aplikasi (production, HTTP lokal)
+        env:
+          INITIAL_ADMIN_EMAIL: zap-admin@example.test
+          INITIAL_ADMIN_PASSWORD: zap-password-only
+        run: |
+          cp .env.example .env
+          sed -i -e 's/^APP_ENV=.*/APP_ENV=production/' -e 's/^APP_DEBUG=.*/APP_DEBUG=false/' \
+            -e 's|^APP_URL=.*|APP_URL=http://127.0.0.1:8000|' -e 's/^FORCE_HTTPS=.*/FORCE_HTTPS=false/' \
+            -e 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' -e '/^DB_DATABASE=/d' .env
+          echo "DB_DATABASE=$PWD/database/zap.sqlite" >> .env
+          echo "SESSION_SECURE_COOKIE=false" >> .env
+          touch database/zap.sqlite
+          php artisan key:generate --force
+          php artisan migrate --seed --force
+          php artisan filament:assets
+          php artisan optimize
+
+      - name: Jalankan server
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > storage/logs/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/up > /dev/null && exit 0; sleep 1; done
+          cat storage/logs/serve.log
+          exit 1
+
+      - name: ZAP baseline
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://127.0.0.1:8000
+          rules_file_name: .zap/rules.tsv
+          cmd_options: -a
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-baseline
+
+      - name: Gagal bila ada temuan High
+        run: |
+          high=$(jq '[.site[].alerts[] | select(.riskcode == "3")] | length' report_json.json)
+          echo "Temuan High: $high"
+          jq -r '.site[].alerts[] | "\(.riskdesc)\t\(.alert)"' report_json.json | sort -u
+          test "$high" -eq 0

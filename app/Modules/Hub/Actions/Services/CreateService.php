@@ -7,6 +7,7 @@ use App\Modules\Hub\Data\AccessRules;
 use App\Modules\Hub\Data\ServiceData;
 use App\Modules\Hub\Enums\NetworkScope;
 use App\Modules\Hub\Models\Service;
+use App\Modules\Hub\Settings\AccessDefaultSettings;
 use App\Modules\Hub\Support\SyncTags;
 use App\Modules\Hub\Support\UniqueSlug;
 use App\Shared\Contracts\EventRecorder;
@@ -21,17 +22,21 @@ final class CreateService
         private readonly EventRecorder $events,
         private readonly CatalogCache $catalog,
         private readonly SyncTags $syncTags,
+        private readonly AccessDefaultSettings $defaults,
     ) {}
 
     /**
-     * Layanan baru memakai aturan akses bawaan (wajib login, dari mana saja)
-     * kecuali administrator memberikan aturan lain.
+     * Layanan baru memakai aturan akses bawaan dari Pengaturan > Akses bawaan
+     * kecuali administrator memberikan aturan lain (AC05).
      */
     public function __invoke(User $actor, ServiceData $data, ?AccessRules $access = null): Service
     {
         Gate::forUser($actor)->authorize('create', Service::class);
 
-        $access ??= new AccessRules(requiresLogin: true, networkScope: NetworkScope::Anywhere);
+        $access ??= new AccessRules(
+            requiresLogin: $this->defaults->requires_login,
+            networkScope: NetworkScope::tryFrom($this->defaults->network_scope) ?? NetworkScope::Anywhere,
+        );
 
         $service = DB::transaction(function () use ($data, $access): Service {
             $service = Service::query()->create([

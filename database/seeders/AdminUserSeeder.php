@@ -51,6 +51,11 @@ class AdminUserSeeder extends Seeder
 
         $user->assignRole(User::ROLE_ADMINISTRATOR);
 
+        // Lokal tidak punya Google: admin lokal masuk lewat /masuk/darurat.
+        if (! $user->is_emergency_admin && ! User::query()->where('is_emergency_admin', true)->exists()) {
+            $user->forceFill(['is_emergency_admin' => true])->save();
+        }
+
         if ($generatedPassword !== null) {
             $this->command?->info("Administrator lokal dibuat: {$user->email}");
             $this->command?->info("Sandi sementara (tampil sekali): {$generatedPassword}");

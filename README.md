@@ -63,22 +63,79 @@ Gunakan **Terminal Laragon** (Cmder) agar `php`, `composer`, `node`, dan `mysql`
 
    Seeder mengisi lima unit kerja (PIMP, TU, PK, PE, RHL), enam role, enam layanan katalog, dan akun administrator lokal. Semua seeder aman dijalankan ulang. URL aplikasi eksternal tidak ditanam di seeder; isi lewat panel.
 
-6. Bangun aset:
+6. Bangun aset dan salin aset panel Filament (font Inter lokal, tanpa layanan luar):
 
    ```bash
    npm run build
+   php artisan filament:assets
    ```
 
 7. Pastikan virtual host mengarah ke folder `public`. Laragon membuat `http://barito-hub.test` otomatis. Bila virtual host dibuat sebelum folder `public` ada, Laragon mengarahkannya ke root proyek dan isi folder (termasuk `.env`) ikut terbuka. Perbaiki lewat **Menu Laragon › Apache › Reload** (atau Stop lalu Start All) agar berkas `auto.barito-hub.test.conf` dibuat ulang dengan `DocumentRoot .../barito-hub/public`.
 
 8. Buka:
    - `http://barito-hub.test`: katalog layanan (tekan `/` untuk mencari)
-   - `http://barito-hub.test/layanan/{slug}`: halaman layanan; `http://barito-hub.test/tentang`: tentang hub
-   - `http://barito-hub.test/admin`: panel administrator dan operator layanan (masuk dengan akun dari langkah 3)
+   - `http://barito-hub.test/layanan/{slug}`: halaman layanan; `http://barito-hub.test/tentang`: tentang hub dan kebijakan privasi (`#privasi`)
+   - `http://barito-hub.test/masuk`: login pegawai dengan Google (perlu langkah 9)
+   - `http://barito-hub.test/masuk/darurat`: login akun administrator darurat (email dan sandi dari langkah 5, lalu kode TOTP). Di lokal, admin dari seeder otomatis menjadi akun darurat
+   - `http://barito-hub.test/admin`: panel administrator dan operator layanan. Saat pertama masuk, panel meminta Anda mendaftarkan aplikasi autentikator (TOTP); simpan kode pemulihannya
 
    Tambahkan `?src=qr` atau `?src=wordpress` untuk menandai sumber kunjungan; nilainya tercatat di `app_events`.
 
    Alternatif tanpa virtual host: `php artisan serve`, lalu buka `http://127.0.0.1:8000`.
+
+9. (Opsional) Login Google. Buat OAuth client di Google Cloud Console:
+   - **APIs & Services › OAuth consent screen**: tipe *Internal* bila memakai Google Workspace, atau *External* dengan status *Testing* dan daftar pengguna uji.
+   - **Credentials › Create credentials › OAuth client ID**, tipe *Web application*. Authorized redirect URI: `{APP_URL}/auth/google/callback`, misalnya `http://barito-hub.test/auth/google/callback` (lokal) dan `https://hub.bpdasbarito.or.id/auth/google/callback` (produksi).
+   - Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env`. Kredensial ini sengaja tidak ada di menu Pengaturan.
+   - Hub hanya meminta cakupan `openid email profile`. Hanya email yang didaftarkan di menu **Pengguna** (manual atau **Impor CSV**) dan aktif yang bisa masuk.
+
+### Akun administrator darurat
+
+Dipakai bila login Google tidak dapat digunakan. Hanya ada satu.
+
+```bash
+php artisan hub:emergency-admin admin.darurat@contoh.go.id
+```
+
+Perintah ini membuat atau mereset akun, memberi peran administrator, dan menampilkan sandi acak 20 karakter **sekali**. Simpan di brankas sandi. Mengganti akun darurat ke email lain butuh `--replace`. Akun darurat tetap wajib TOTP.
+
+### Backup lokal (opsional)
+
+Isi di `.env`:
+
+- `DB_DUMP_BINARY_PATH=C:/laragon/bin/mysql/mysql-8.4.3-winx64/bin` (garis miring biasa, sesuaikan versi MySQL Laragon);
+- `BACKUP_ARCHIVE_PASSWORD` (acak).
+
+Lalu jalankan:
+
+```bash
+php artisan backup:run
+php artisan backup:list
+```
+
+Arsip terenkripsi ada di `storage/app/backups/barito-hub/`, yang diabaikan Git. Cara membuka dan menguji pemulihannya ada di [docs/operasional/backup-dan-pemulihan.md](docs/operasional/backup-dan-pemulihan.md).
+
+### Cron dan produksi
+
+Cukup satu cron setiap menit:
+
+```
+* * * * * cd /home/USER/hub-barito && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Jadwal (WITA):
+
+| Tugas | Jadwal |
+| --- | --- |
+| Antrean (`queue:work --stop-when-empty`) dan detak cron | tiap menit |
+| `hub:refresh-office-ip` | tiap 5 menit |
+| `hub:rollup-daily` | 00.30 |
+| `backup:clean` | 00.50 |
+| `backup:run` | 01.00 |
+| `hub:prune-logs` | 02.00 |
+| `backup:monitor` | 08.00 |
+
+Konfigurasi produksi ada di `.env.production.example` (`APP_DEBUG=false`, `FORCE_HTTPS=true`, `SESSION_SECURE_COOKIE=true`, `BACKUP_*`). Langkah lengkapnya ada di [docs/operasional/deploy.md](docs/operasional/deploy.md).
 
 ## Perintah sehari-hari
 
@@ -91,6 +148,13 @@ Gunakan **Terminal Laragon** (Cmder) agar `php`, `composer`, `node`, dan `mysql`
 | Rapikan gaya kode | `./vendor/bin/pint` atau `composer fix` |
 | Semua pemeriksaan | `composer check` |
 | Audit keamanan dependensi | `composer audit` |
+| Perbarui IP kantor dari DDNS sekarang | `php artisan hub:refresh-office-ip` |
+| Buat atau reset akun darurat | `php artisan hub:emergency-admin {email}` |
+| Rekap harian (hari yang terlewat, atau satu tanggal) | `php artisan hub:rollup-daily [--date=Y-m-d] [--from=Y-m-d]` |
+| Rekap lalu bersihkan log yang lewat masa simpan | `php artisan hub:prune-logs` |
+| Pemeriksaan kesehatan (DB, disk, backup, cron, antrean, rekap) | `php artisan hub:health` |
+| Backup sekarang / daftar arsip | `php artisan backup:run` / `php artisan backup:list` |
+| Audit paket JavaScript | `npm audit --audit-level=high` |
 
 Tes memakai SQLite in-memory, sehingga tidak menyentuh database `hub_barito`.
 
@@ -99,8 +163,15 @@ Tes memakai SQLite in-memory, sehingga tidak menyentuh database `hub_barito`.
 ```
 app/
   Modules/
-    Hub/          HubServiceProvider, panel /admin (Layanan, Pengumuman, Pengguna, Unit kerja, QR code)
-      Actions/      satu use case satu kelas (layanan, aplikasi, pengumuman, pengguna, katalog)
+    Hub/          HubServiceProvider, panel /admin (Layanan, Pengumuman, Pengguna, Unit kerja, QR code, Pengaturan, Log audit)
+      Access/       AccessRule berantai (login, terdaftar, peran, seksi, jaringan kantor) untuk /go (ADR 0003)
+      Actions/      satu use case satu kelas (layanan, aplikasi, pengumuman, pengguna, katalog, login, pengaturan)
+      Auth/         LoginAudit, langkah TOTP tertunda, alasan penolakan login
+      Infrastructure/ penyedia IP kantor (manual dan DDNS), pencatat klik
+      Retention/    target retensi click_logs dan login_logs, rekap klik harian
+      Support/      InstitutionIdentity (identitas dari Pengaturan untuk view)
+      Settings/     kelas spatie/laravel-settings per kelompok Pengaturan
+      Stats/        kueri statistik klik untuk dashboard
       Catalog/      CatalogRepository dan DTO katalog tanpa URL aplikasi (ADR 0002)
       Data/         DTO readonly dari form
       Livewire/     Beranda dan halaman layanan
@@ -108,20 +179,37 @@ app/
     Persuratan/   PersuratanServiceProvider (dibangun di S4–S5)
     Bmn/          BmnServiceProvider (dibangun di S6–S7)
   Shared/
-    Contracts/    EventRecorder, QrCodeGenerator
-    Events/       DatabaseEventRecorder, RecordAppEvent, UnitChanged
-    Models/       User, Unit, AppEvent
+    Actions/      unggah, hapus, dan sajikan berkas; rekap harian dan pembersihan log
+    Console/      hub:rollup-daily, hub:prune-logs, hub:health
+    Contracts/    EventRecorder, QrCodeGenerator, OfficeIpProvider, ClickRecorder, FileStorage, DailyRollup, RetentionTarget
+    Events/       DatabaseEventRecorder, RecordAppEvent, RecordBackupEvent, RecordSystemError, UnitChanged
+    Files/        LocalFileStorage, UploadInspector, SvgSanitizer
+    Http/         SecurityHeaders, ForceHttps, AssignRequestId, FileDownloadController (/berkas/{uuid})
+    Logging/      RedactSensitiveData (tap Monolog)
+    Models/       User, Unit, AppEvent, StoredFile
+    Retention/    rekap app_events, buku daily_rollups, batas masa simpan
     Providers/    SharedServiceProvider, ModuleServiceProvider
 config/modules.php   aktif/nonaktif tiap modul
 tests/Arch           tes batas modul dan larangan global
 ```
 
-Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dan placeholder `/go` dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md).
+Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md).
+
+Dokumen keamanan dan operasional:
+
+- [docs/keamanan/daftar-periksa-bssn.md](docs/keamanan/daftar-periksa-bssn.md)
+- [docs/pdp/](docs/pdp/) (rekaman pemrosesan dan penilaian dampak)
+- [docs/operasional/](docs/operasional/) (deploy, backup dan pemulihan, prosedur insiden)
+- [docs/uat/skenario-uat.md](docs/uat/skenario-uat.md)
 
 ## CI
 
 Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan di setiap push ke `main` dan setiap pull request:
 
 1. **quality** (PHP 8.5): `composer install`, Pint `--test`, Larastan, `composer audit`
-2. **tests** (PHP 8.5 dan 8.3, MySQL 8.4): `migrate:fresh --seed`, rollback, migrasi ulang, seeder ulang, lalu Pest dengan batas cakupan 70% pada folder Actions dan Infrastructure (`phpunit.coverage.xml`)
-3. **assets** (Node 22): `npm ci`, `npm run build`
+2. **tests** (PHP 8.5 dan 8.3, MySQL 8.4):
+   - `migrate:fresh --seed`, rollback, migrasi ulang, seeder ulang;
+   - `hub:rollup-daily` dan `hub:prune-logs` dua kali;
+   - Pest dengan batas cakupan 70% pada folder Actions, Infrastructure, dan `app/Shared/Files` (`phpunit.coverage.xml`).
+3. **assets** (Node 22): `npm ci`, `npm audit --audit-level=high`, `npm run build`
+4. **zap** (setelah assets): aplikasi dijalankan dengan `APP_ENV=production` dan SQLite, lalu dipindai OWASP ZAP baseline (`.zap/rules.tsv`). Job gagal bila ada temuan High; laporan diunggah sebagai artefak `zap-baseline`.

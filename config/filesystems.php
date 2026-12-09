@@ -41,6 +41,16 @@ return [
             'report' => false,
         ],
 
+        // Tujuan arsip backup harian. Di server: folder di luar public_html (BACKUP_PATH).
+        'backups' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_PATH') ?: storage_path('app/backups'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
