@@ -2,8 +2,10 @@
 
 namespace App\Modules\Persuratan\Models;
 
+use App\Modules\Persuratan\Policies\ReferenceDataPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -21,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Table('surat_document_types')]
 #[Fillable(['code', 'name', 'format_id', 'is_active', 'sort_order'])]
+#[UsePolicy(ReferenceDataPolicy::class)]
 class DocumentType extends Model
 {
     /**

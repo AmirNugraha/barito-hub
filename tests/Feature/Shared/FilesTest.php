@@ -50,7 +50,7 @@ it('menyimpan gambar dengan nama UUID, SHA-256, dan klasifikasi kategori', funct
     Storage::disk('local')->assertExists($file->path);
 
     expect(AppEvent::query()->where('event_type', 'file.uploaded')->sole()->metadata)
-        ->toBe(['category' => 'identity_logo', 'mime' => 'image/png', 'size' => $file->size]);
+        ->toEqual(['category' => 'identity_logo', 'mime' => 'image/png', 'size' => $file->size]);
 });
 
 it('menolak berkas yang isinya tidak cocok dengan ekstensinya', function (UploadedFile $upload) {
@@ -184,7 +184,7 @@ it('hub:prune-files menghapus berkas yatim > 24 jam, tetapi menyimpan yang baru,
         ->and(StoredFile::query()->pluck('id')->sort()->values()->all())
         ->toBe(collect([$logo->id, $attached->id, $fresh->id])->sort()->values()->all())
         ->and(AppEvent::query()->where('event_type', 'file.deleted')->sole()->metadata)
-        ->toBe(['category' => 'identity_logo', 'reason' => 'orphan']);
+        ->toEqual(['category' => 'identity_logo', 'reason' => 'orphan']);
 
     // Dijalankan ulang tidak menghapus apa pun lagi.
     $this->artisan('hub:prune-files')->expectsOutput(__('files.pruned', ['count' => 0]))->assertSuccessful();

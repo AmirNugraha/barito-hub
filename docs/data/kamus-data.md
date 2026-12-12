@@ -138,6 +138,21 @@ Jenis kejadian tambahan pada S4 (Persuratan):
 | `surat.number.issued` | persuratan | `IssueLetterNumber` (subjek = `surat_outgoing`, pelaku = operator) | `full_number`, `document_type` (kode), `channel`, `unit_id`, `classification` (kode). Perihal dan tujuan **tidak** dicatat |
 | `surat.number.cancelled` | persuratan | `CancelLetterNumber` | `full_number`, `document_type_id`. Alasan hanya disimpan di `surat_outgoing` |
 
+Jenis kejadian tambahan pada S5 (panel Persuratan):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `surat.template.created` | persuratan | `CreateTemplate` (subjek = template) | `category_id` |
+| `surat.template.updated` | persuratan | `UpdateTemplate` | `changed_fields` (nama kolom saja) |
+| `surat.template.deleted` | persuratan | `DeleteTemplate` (soft delete) | tanpa metadata |
+| `surat.template.version_uploaded` | persuratan | `UploadTemplateVersion` (subjek = versi) | `template_id`, `version`, `size` (byte) |
+| `surat.template.version_activated` | persuratan | `ActivateTemplateVersion` | `template_id`, `version` |
+| `surat.template.downloaded` | persuratan | `DownloadTemplate` (rute unduh template) | `template_id`, `version` |
+| `surat.reference.saved` | persuratan | `SaveReferenceData` | `kind` (`template_category`, `classification`, `number_format`, `document_type`), `created`, `changed_fields` |
+| `surat.reference.deleted` | persuratan | `DeleteTemplateCategory` | `kind` |
+| `surat.classification.imported` | persuratan | Impor CSV di panel | `imported` (jumlah baris) |
+| `surat.register.exported` | persuratan | `ExportLetterRegister` | `rows`, `filters` (id jenis naskah, jalur, id unit, tahun, status). Isi register **tidak** dicatat |
+
 Jenis kejadian tambahan pada S6 (BMN):
 
 | event_type | Modul | Pemicu | Metadata |
@@ -149,12 +164,34 @@ Jenis kejadian tambahan pada S6 (BMN):
 | `bmn.repair.created` | bmn | `RecordRepair` (subjek = perbaikan) | `inventory_code`, `unit_id`. Uraian kerusakan **tidak** dicatat |
 | `bmn.repair.updated` | bmn | `UpdateRepairStatus` | `inventory_code`, `status`, `cost` |
 
+Jenis kejadian tambahan pada S7 (panel BMN):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `bmn.item.updated` | bmn | `UpdateItem` (subjek = barang) | `inventory_code`, `changed_fields` (nama kolom saja) |
+| `bmn.item.photo_updated` | bmn | `AttachItemPhoto` | `inventory_code`, `replaced` |
+| `bmn.item.imported` | bmn | `ImportItems` | `rows` (jumlah barang). Setiap barang juga mencatat `bmn.item.created` |
+| `bmn.reference.saved` | bmn | `SaveMasterData` | `kind` (`category`, `location`), `created`, `changed_fields` |
+| `bmn.report.exported` | bmn | `ExportBmnReport` | `report`, `rows`, `year` (khusus biaya perbaikan). Isi laporan **tidak** dicatat |
+| `bmn.label.printed` | bmn | `BuildItemLabels` (`/bmn/label/cetak`) | `count` |
+
 Jenis kejadian tambahan pada S8a (laporan pimpinan):
 
 | event_type | Modul | Pemicu | Metadata |
 | --- | --- | --- | --- |
 | `report.monthly.generated` | hub | `GenerateMonthlyReports` lewat `hub:monthly-report` atau tombol Buat ulang (subjek = rekap balai) | `period` (YYYY-MM), `files` (jumlah berkas), `trigger` (`command` untuk `hub:monthly-report`, `manual` untuk tombol Buat ulang) |
 | `report.monthly.downloaded` | hub | `DownloadMonthlyReport` (`/admin/laporan-bulanan/{id}/unduh`) | `period`, `scope_key` |
+
+Jenis kejadian tambahan pada S8b (favorit, usulan, cek status):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `catalog.favorite.added` | hub | `ToggleFavorite` (subjek = layanan) | tanpa metadata |
+| `catalog.favorite.removed` | hub | `ToggleFavorite` (subjek = layanan) | tanpa metadata |
+| `proposal.submitted` | hub | `SubmitServiceProposal` (subjek = usulan) | `unit_id`. Isi usulan **tidak** dicatat |
+| `proposal.reviewed` | hub | `ReviewServiceProposal` | `status` (`diterima`, `ditolak`). Catatan peninjau **tidak** dicatat |
+| `application.health_changed` | hub | `CheckApplicationHealth`, hanya saat status naik atau turun berubah (aktor kosong; hasil `success` = naik, `failed` = turun) | `is_up`, `status_code` (null bila galat koneksi). URL **tidak** dicatat |
+| `application.health_check_toggled` | hub | `SetApplicationHealthCheck` (sakelar Cek status) | `enabled` |
 
 ## Tabel log modul Hub (S2)
 
@@ -374,7 +411,7 @@ Indeks:
 
 ### `surat_template_categories`, `surat_templates`, `surat_template_versions`: pustaka template
 
-Tabelnya dibuat di S4; panel unggah dan unduh dibangun di S5.
+Tabelnya dibuat di S4; panel unggah dan unduh dibangun di S5. Berkas versi diunduh lewat rute khusus `/persuratan/template/...` (ADR 0008), bukan `/berkas/{uuid}`: pegawai hanya mendapat versi aktif, versi lain hanya untuk Operator Persuratan dengan TOTP.
 
 | Tabel | Kolom utama | Catatan |
 | --- | --- | --- |
@@ -578,7 +615,7 @@ Model: `App\Modules\Hub\Models\Application` (soft delete). Perubahan dicatat di 
 | allowed_units | json | ya | null | Aturan akses sendiri. **Tambahan di luar Model data v1.4** (ADR 0002) | Internal |
 | is_active | tinyint(1) | tidak | 1 | 0 = tidak tampil dan `/go` mengembalikan 404 | Internal |
 | sort_order | int unsigned | tidak | 0 | Urutan di halaman layanan | Internal |
-| health_check_enabled | tinyint(1) | tidak | 0 | Disiapkan untuk cek status (Tahap 4) | Internal |
+| health_check_enabled | tinyint(1) | tidak | 0 | Sakelar **Cek status** (S8b, ADR 0010); tidak bisa dinyalakan untuk aplikasi khusus jaringan kantor | Internal |
 | created_at, updated_at, deleted_at | timestamp | ya | | | Internal |
 
 Indeks: `applications_slug_unique`, `(service_id, is_active, sort_order)`.
@@ -618,6 +655,58 @@ Model: `App\Modules\Hub\Models\Announcement`. `service_id` kosong berarti pengum
 | created_at, updated_at | timestamp | ya | | | Internal |
 
 Indeks: `(is_active, starts_at, ends_at)`.
+
+## Tabel favorit, usulan, dan cek status (modul Hub, S8b)
+
+Migrasi di `app/Modules/Hub/database/migrations` (ADR 0010).
+
+### `service_favorites`: layanan favorit pegawai
+
+Model: `App\Modules\Hub\Models\ServiceFavorite`. Ditulis `ToggleFavorite`; paling banyak 12 per pegawai.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| user_id | bigint unsigned | tidak | FK `users` (CASCADE) | Internal |
+| service_id | bigint unsigned | tidak | FK `services` (CASCADE). Layanan nonaktif atau terhapus (soft delete) tidak ditampilkan | Internal |
+| created_at | timestamp | ya | Urutan di bagian Favorit saya | Internal |
+
+Indeks: unik `(user_id, service_id)`.
+
+### `service_proposals`: usulan layanan
+
+Model: `App\Modules\Hub\Models\ServiceProposal` (`ServiceProposalPolicy`). Dikirim di `/usulan-layanan`, ditinjau administrator di `/admin/usulan-layanan`.
+
+| Kolom | Tipe | Null | Bawaan | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | auto | Kunci utama | Internal |
+| user_id | bigint unsigned | tidak | | FK `users` (RESTRICT), pengusul | Internal |
+| unit_id | bigint unsigned | ya | null | FK `units` (RESTRICT), diambil dari akun saat mengirim | Internal |
+| title | varchar(150) | tidak | | Nama layanan yang diusulkan (5–150 karakter) | Internal |
+| description | text | tidak | | Kebutuhan dan manfaat (20–2.000 karakter) | Internal |
+| reference_url | varchar(500) | ya | null | Tautan rujukan http atau https | Internal |
+| status | varchar(20) | tidak | `diajukan` | `diajukan`, `diterima`, `ditolak` (enum `ProposalStatus`) | Internal |
+| review_note | varchar(1000) | ya | null | Catatan peninjau; wajib saat ditolak; dilihat pengusul | Internal |
+| reviewed_by | bigint unsigned | ya | null | FK `users` (SET NULL) | Internal |
+| reviewed_at | timestamp | ya | null | Waktu tinjauan | Internal |
+| created_at, updated_at | timestamp | ya | | | Internal |
+
+Indeks: `(status, created_at)`, `(user_id, status)`.
+
+### `health_checks`: hasil cek status aplikasi
+
+Model: `App\Modules\Hub\Models\HealthCheck`. Ditulis `hub:check-applications` tiap 5 menit untuk aplikasi dengan `health_check_enabled = 1` yang bukan khusus jaringan kantor. Baris lebih tua dari 30 hari dihapus di akhir setiap pemeriksaan.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| application_id | bigint unsigned | tidak | FK `applications` (CASCADE) | Internal |
+| status_code | smallint unsigned | ya | Kode HTTP; null bila waktu habis atau galat koneksi | Internal |
+| response_ms | int unsigned | tidak | Waktu respons dalam milidetik | Internal |
+| is_up | tinyint(1) | tidak | 1 bila kode di bawah 500 | Internal |
+| checked_at | timestamp | tidak | Waktu pemeriksaan | Internal |
+
+Indeks: `(application_id, checked_at)`, `checked_at`.
 
 ## Tabel paket
 
@@ -691,4 +780,8 @@ users 1 ──< bmn_loans (borrower_id, handled_by, returned_handled_by; RESTRIC
 bmn_items >── 1 stored_files (photo_file_id, SET NULL)
 units 1 ──< monthly_reports (unit_id, RESTRICT; null = rekap balai)
 monthly_reports >── 1 stored_files (stored_file_id, RESTRICT)
+users >──< services (service_favorites: favorit pegawai; CASCADE)
+users 1 ──< service_proposals (user_id RESTRICT, reviewed_by SET NULL)
+units 1 ──< service_proposals (unit_id, RESTRICT)
+applications 1 ──< health_checks (CASCADE)
 ```

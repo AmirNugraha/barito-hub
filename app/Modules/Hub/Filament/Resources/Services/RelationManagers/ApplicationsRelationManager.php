@@ -5,6 +5,7 @@ namespace App\Modules\Hub\Filament\Resources\Services\RelationManagers;
 use App\Modules\Hub\Actions\Applications\CreateApplication;
 use App\Modules\Hub\Actions\Applications\DeleteApplication;
 use App\Modules\Hub\Actions\Applications\ReorderApplications;
+use App\Modules\Hub\Actions\Applications\SetApplicationHealthCheck;
 use App\Modules\Hub\Actions\Applications\UpdateApplication;
 use App\Modules\Hub\Data\ApplicationData;
 use App\Modules\Hub\Filament\Resources\Services\Schemas\AccessRulesFields;
@@ -17,6 +18,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -27,6 +29,7 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Aplikasi di bawah satu layanan. URL aplikasi hanya terlihat di panel ini,
@@ -146,6 +149,22 @@ class ApplicationsRelationManager extends RelationManager
                             ownerUnit: $record->owner_unit,
                             isActive: $state,
                         ));
+
+                        return $state;
+                    }),
+                ToggleColumn::make('health_check_enabled')
+                    ->label(__('hub.health.column'))
+                    ->tooltip(__('hub.health.column_help'))
+                    ->visible(fn (): bool => CurrentUser::get()->isAdministrator())
+                    ->disabled(fn (Application $record): bool => ! $record->health_check_enabled && $record->effectiveAccess()->isOfficeOnly())
+                    ->updateStateUsing(function (Application $record, bool $state): bool {
+                        try {
+                            app(SetApplicationHealthCheck::class)(CurrentUser::get(), $record, $state);
+                        } catch (ValidationException $exception) {
+                            Notification::make()->danger()->title($exception->validator->errors()->first())->send();
+
+                            return $record->health_check_enabled;
+                        }
 
                         return $state;
                     }),

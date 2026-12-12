@@ -46,7 +46,7 @@ it('laporan kerusakan membuat barang diperbaiki sehingga tidak bisa dipinjam', f
         ->and(fn () => borrowItem($this->operator, $this->item))->toThrow(ValidationException::class);
 
     $event = AppEvent::query()->where('event_type', 'bmn.repair.created')->sole();
-    expect($event->metadata)->toBe(['inventory_code' => $this->item->inventory_code, 'unit_id' => $this->item->unit_id])
+    expect($event->metadata)->toEqual(['inventory_code' => $this->item->inventory_code, 'unit_id' => $this->item->unit_id])
         ->and(json_encode($event->getAttributes()))->not->toContain('berkedip');
 });
 
@@ -77,7 +77,7 @@ it('perbaikan yang gagal membuat barang tidak aktif dan rusak berat', function (
         ->and($this->item->fresh()?->condition)->toBe(ItemCondition::MajorDamage)
         ->and($repair->fresh()?->finished_at)->not->toBeNull()
         ->and(AppEvent::query()->where('event_type', 'bmn.repair.updated')->sole()->metadata)
-        ->toBe(['inventory_code' => $this->item->inventory_code, 'status' => 'tidak_bisa_diperbaiki', 'cost' => null]);
+        ->toEqual(['inventory_code' => $this->item->inventory_code, 'status' => 'tidak_bisa_diperbaiki', 'cost' => null]);
 });
 
 it('tahap tidak bisa mundur atau diubah setelah selesai', function (array $first, string $next) {

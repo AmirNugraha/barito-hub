@@ -786,6 +786,24 @@ Catatan v1.7 (ADR 0007):
 - Angka per seksi disediakan tiap modul lewat kontrak `UnitReportSource`, sehingga Hub tidak memakai model modul lain.
 - Laporan bulanan XLSX disimpan sebagai berkas terbatas di tabel `monthly_reports` (period, unit_id null = rekap balai, scope_key unik, stored_file_id, generated_at, generated_by). Dibuat `hub:monthly-report` tiap tanggal 1 pukul 07.00 WITA, atau dibuat ulang oleh administrator dan pimpinan balai.
 - Posisi barang BMN adalah keadaan saat laporan dibuat; biaya perbaikan menurut tanggal selesai.
+
+Catatan v1.7 (ADR 0008, S5):
+
+- Panel `/persuratan` dibuka semua pegawai aktif. TOTP hanya wajib bagi staf dengan hak kelola atau lihat lintas seksi (administrator, operator, pimpinan), sesuai butir AC07.
+- Template diunduh lewat rute khusus `/persuratan/template/...`. Pegawai hanya mendapat versi aktif; berkas template tidak disajikan lewat `/berkas/{uuid}`.
+- Ekspor register XLSX dibuat langsung dalam satu permintaan, tanpa antrean dan tanpa berkas tersimpan.
+
+Catatan v1.7 (ADR 0009, S7):
+
+- Panel `/bmn` dibuka semua pegawai aktif untuk melihat barang dan pinjaman sendiri. Nama peminjam, keperluan, dan riwayat pinjaman serta perbaikan hanya untuk Operator BMN.
+- Label QR berisi URL `/bmn/barang/{kode}` dan dicetak dari halaman HTML; resource barang di panel memakai slug `items`.
+- Impor data awal barang (CSV atau XLSX) berlaku semua atau tidak sama sekali, dengan galat per nomor baris.
+
+Catatan v1.7 (ADR 0010, S8b):
+
+- Favorit (paling banyak 12) disimpan di `service_favorites`. Usulan layanan dikirim di `/usulan-layanan` dan ditinjau administrator di `/admin`; tabel `service_proposals`.
+- Cek status hanya untuk aplikasi yang ditandai administrator; aplikasi khusus jaringan kantor tidak bisa ditandai. Kode di bawah 500 berarti aktif; pengalihan tidak diikuti.
+- Tabel `health_checks` (id, application_id, status_code, response_ms, is_up, checked_at) dipangkas 30 hari oleh `hub:check-applications` sendiri. Katalog hanya menampilkan titik status, dan `app_events` hanya mencatat perubahan status.
 - Setiap seksi menunjuk satu penghubung untuk uji coba, umpan balik, dan sosialisasi.
 
 **Unit kerja BPDAS Barito** (data awal UnitSeeder; kode bisa diubah administrator agar sesuai kode unit di tata naskah dinas)

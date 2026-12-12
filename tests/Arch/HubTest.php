@@ -55,3 +55,8 @@ arch('Kontrak bersama berupa interface')
 arch('Stats tidak dipakai controller atau Livewire publik')
     ->expect('App\Modules\Hub\Stats')
     ->toOnlyBeUsedIn(['App\Modules\Hub\Stats', 'App\Modules\Hub\Filament']);
+
+arch('Pemeriksa status memakai kontrak Shared dan berupa kelas final')
+    ->expect('App\Modules\Hub\Infrastructure\HttpHealthChecker')
+    ->toImplement('App\Shared\Contracts\HealthChecker')
+    ->toBeFinal();

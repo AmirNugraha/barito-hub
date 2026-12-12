@@ -38,7 +38,7 @@ it('mencatat kejadian lengkap dengan pelaku, subjek, ip hash, dan request id', f
         ->and($event->request_id)->toBe('req-123')
         ->and($event->ip_hash)->toBe(app(IdentifierHasher::class)->hash('127.0.0.1'))
         ->and($event->ip_hash)->not->toContain('127.0.0.1')
-        ->and($event->metadata)->toBe(['alasan' => 'contoh'])
+        ->and($event->metadata)->toEqual(['alasan' => 'contoh'])
         ->and($event->occurred_at)->not->toBeNull();
 });
 
@@ -50,7 +50,7 @@ it('membuang kunci rahasia dari metadata', function () {
         'aman' => 'boleh',
     ]);
 
-    expect(AppEvent::query()->sole()->metadata)->toBe([
+    expect(AppEvent::query()->sole()->metadata)->toEqual([
         'nested' => ['aman' => 'boleh'],
         'aman' => 'boleh',
     ]);

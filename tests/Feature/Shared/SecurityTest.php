@@ -155,7 +155,7 @@ describe('eror dan log', function () {
             ->assertDontSee('RuntimeException');
 
         $event = AppEvent::query()->where('event_type', 'system.error')->sole();
-        expect($event->metadata)->toBe(['exception' => 'RuntimeException'])
+        expect($event->metadata)->toEqual(['exception' => 'RuntimeException'])
             ->and(json_encode($event->getAttributes()))->not->toContain('budi.santoso');
     });
 

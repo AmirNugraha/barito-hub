@@ -3,9 +3,11 @@
 namespace App\Modules\Bmn\Models;
 
 use App\Modules\Bmn\Enums\ItemCondition;
+use App\Modules\Bmn\Policies\LoanPolicy;
 use App\Shared\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +33,7 @@ use LogicException;
  * @property-read User $borrower
  */
 #[Table('bmn_loans')]
+#[UsePolicy(LoanPolicy::class)]
 #[Fillable(['item_id', 'borrower_id', 'purpose', 'borrowed_at', 'due_at', 'returned_at', 'condition_out', 'condition_in', 'handled_by', 'returned_handled_by'])]
 class Loan extends Model
 {

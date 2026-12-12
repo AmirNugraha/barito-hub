@@ -89,6 +89,16 @@ enum FileCategory: string
         return $mimes;
     }
 
+    /**
+     * Kategori yang diunduh lewat rute modulnya sendiri, dengan Policy modul
+     * (template surat: hanya versi aktif untuk pegawai; laporan bulanan: sesuai
+     * cakupan unit). Rute umum /berkas/{id} menolak kategori ini.
+     */
+    public function hasDedicatedRoute(): bool
+    {
+        return in_array($this, [self::LetterTemplate, self::MonthlyReport], true);
+    }
+
     public function isImage(): bool
     {
         return in_array($this, [self::IdentityLogo, self::ItemPhoto], true);

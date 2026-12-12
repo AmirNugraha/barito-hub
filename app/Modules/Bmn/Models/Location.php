@@ -2,8 +2,10 @@
 
 namespace App\Modules\Bmn\Models;
 
+use App\Modules\Bmn\Policies\MasterDataPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_active
  */
 #[Table('bmn_locations')]
+#[UsePolicy(MasterDataPolicy::class)]
 #[Fillable(['building', 'room', 'description', 'is_active'])]
 class Location extends Model
 {

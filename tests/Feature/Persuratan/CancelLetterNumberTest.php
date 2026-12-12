@@ -48,7 +48,7 @@ it('mencatat surat.number.cancelled dan jejak perubahan status', function () {
     $letter = cancelLetter($this->operator, issueLetter($this->operator));
 
     expect(AppEvent::query()->where('event_type', 'surat.number.cancelled')->sole()->metadata)
-        ->toBe(['full_number' => $letter->full_number, 'document_type_id' => $letter->document_type_id])
+        ->toEqual(['full_number' => $letter->full_number, 'document_type_id' => $letter->document_type_id])
         ->and(Activity::query()->where('log_name', 'persuratan')->where('event', 'updated')->sole()->properties['attributes'] ?? null)
         ->toBe(['status' => 'batal', 'cancel_reason' => 'Salah tujuan surat, diterbitkan ulang']);
 });

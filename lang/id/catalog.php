@@ -46,6 +46,19 @@ return [
 
     'back_to_service' => 'Kembali ke :service',
 
+    'favorites' => [
+        'heading' => 'Favorit saya',
+        'pin' => 'Sematkan :name ke favorit',
+        'unpin' => 'Lepas :name dari favorit',
+        'limit' => 'Favorit paling banyak :max layanan. Lepas salah satu dulu.',
+        'hint' => 'Tekan ikon bintang pada kartu untuk menyematkan layanan.',
+    ],
+    'health' => [
+        'up' => 'Aplikasi dapat dijangkau',
+        'down' => 'Aplikasi sedang tidak dapat dijangkau',
+    ],
+    'nav_proposals' => 'Usulkan layanan',
+
     'about_title' => 'Tentang Barito Hub',
     'about_intro' => 'Barito Hub adalah portal internal BPDAS Barito yang mengumpulkan seluruh layanan dan aplikasi instansi di satu tempat, sehingga pegawai tidak perlu lagi mengingat banyak alamat.',
     'about_how_title' => 'Cara memakai',

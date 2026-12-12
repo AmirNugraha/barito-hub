@@ -40,4 +40,15 @@ return [
     */
     'files_disk' => env('FILES_DISK', 'local'),
 
+    /*
+    | Cek status aplikasi (F12, S8b): permintaan HTTP dari hosting tiap 5 menit.
+    | Hasil dianggap kedaluwarsa setelah fresh_minutes (status tidak ditampilkan),
+    | dan baris health_checks dihapus setelah retention_days.
+    */
+    'health_check' => [
+        'timeout' => (int) env('HEALTH_CHECK_TIMEOUT', 5),
+        'fresh_minutes' => 15,
+        'retention_days' => 30,
+    ],
+
 ];

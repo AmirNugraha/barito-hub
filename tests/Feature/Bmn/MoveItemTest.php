@@ -33,7 +33,7 @@ it('memindahkan barang dan mencatat riwayat dari penempatan pertama', function (
         ['Gudang', 'Ruang TU', '2026-12-20 08:00:00', null],
     ])->and($this->item->fresh()?->location_id)->toBe(locationId('Ruang TU'))
         ->and(AppEvent::query()->where('event_type', 'bmn.item.moved')->orderBy('id')->first()?->metadata)
-        ->toBe(['inventory_code' => $this->item->inventory_code, 'from_location_id' => locationId('Ruang TU'), 'to_location_id' => locationId('Gudang')]);
+        ->toEqual(['inventory_code' => $this->item->inventory_code, 'from_location_id' => locationId('Ruang TU'), 'to_location_id' => locationId('Gudang')]);
 });
 
 it('barang yang sedang dipinjam tetap bisa dipindah tempat simpannya', function () {

@@ -23,7 +23,7 @@ it('mencatat unit.created, unit.updated, dan unit.deleted', function () {
     expect($events->pluck('module')->unique()->all())->toBe(['hub']);
     expect($events->pluck('subject_id')->unique()->all())->toBe([(string) $unit->id]);
     expect($events->pluck('actor_id')->unique()->all())->toBe([$admin->id]);
-    expect($events[1]->metadata)->toBe(['code' => 'KF', 'changed_fields' => ['name']]);
+    expect($events[1]->metadata)->toEqual(['code' => 'KF', 'changed_fields' => ['name']]);
 });
 
 it('mencatat nilai lama dan baru unit di activity log', function () {

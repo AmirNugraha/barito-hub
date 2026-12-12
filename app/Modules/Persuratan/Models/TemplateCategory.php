@@ -2,8 +2,10 @@
 
 namespace App\Modules\Persuratan\Models;
 
+use App\Modules\Persuratan\Policies\ReferenceDataPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Table('surat_template_categories')]
 #[Fillable(['name', 'sort_order'])]
+#[UsePolicy(ReferenceDataPolicy::class)]
 class TemplateCategory extends Model
 {
     /**

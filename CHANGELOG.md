@@ -6,6 +6,82 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), da
 
 ## [Unreleased]
 
+### Ditambahkan (S8b Favorit, usulan layanan, dan cek status aplikasi, Tahap 4, v1.3.0)
+
+- **Favorit layanan (F16)** ([ADR 0010](docs/adr/0010-favorit-usulan-dan-cek-status-aplikasi.md)):
+  - pegawai yang login menyematkan layanan lewat tombol bintang pada kartu (`ToggleFavorite`, paling banyak 12);
+  - bagian **Favorit saya** di beranda saat pencarian kosong; tamu tidak melihat tombol dan bagian ini;
+  - tabel `service_favorites`.
+- **Usulan layanan (F16)**:
+  - halaman `/usulan-layanan` (Livewire, wajib login) berisi formulir dan daftar usulan sendiri; seksi diambil dari akun (`SubmitServiceProposal`, paling banyak 5 usulan menunggu);
+  - menu **Usulan layanan** di `/admin` untuk administrator: **Tinjau** (Terima atau Tolak dengan catatan wajib saat menolak) lewat `ReviewServiceProposal`; jumlah usulan menunggu tampil di menu;
+  - tautan **Usulkan layanan** di kepala halaman bagi pegawai yang login;
+  - tabel `service_proposals`, Policy `ServiceProposalPolicy`, enum `ProposalStatus`.
+- **Cek status aplikasi (F12)**:
+  - kontrak `App\Shared\Contracts\HealthChecker` dan `HttpHealthChecker` (GET tanpa mengikuti pengalihan, kode di bawah 500 = aktif, batas waktu `HEALTH_CHECK_TIMEOUT`);
+  - perintah `hub:check-applications` (`CheckApplicationHealth`), dijadwalkan tiap 5 menit; hasil di tabel `health_checks`, dihapus setelah 30 hari;
+  - sakelar **Cek status** per aplikasi di tabel aplikasi (khusus administrator, bawaan mati); aplikasi khusus jaringan kantor tidak bisa ditandai (`SetApplicationHealthCheck`);
+  - titik status di kartu katalog dan per aplikasi di halaman layanan (`ApplicationHealth`, cache 60 detik); URL tidak pernah tercetak, hasil lebih tua dari 15 menit tidak ditampilkan.
+- **Kejadian** `catalog.favorite.added`, `catalog.favorite.removed`, `proposal.submitted`, `proposal.reviewed`, `application.health_changed` (hanya saat status berubah), `application.health_check_toggled`.
+- **Bahasa** `lang/id/proposals.php`; kunci baru di `catalog.php` dan `hub.php`.
+- **Konfigurasi** `hub.health_check` (`timeout`, `fresh_minutes`, `retention_days`).
+- **Tes** `tests/Feature/Hub`: `FavoritesTest.php`, `ServiceProposalTest.php`, `HealthCheckTest.php`; aturan arsitektur `HttpHealthChecker`.
+### Ditambahkan (S7 BMN: panel, label QR, laporan, dan impor, Tahap 3, v1.2.0)
+
+- **Panel `/bmn`** ([ADR 0009](docs/adr/0009-panel-bmn-label-qr-impor-dan-laporan.md)), disusun `ModulePanel`:
+  - semua pegawai aktif melihat daftar dan detail barang serta menu **Pinjaman saya**;
+  - nama peminjam, keperluan, riwayat pinjaman, dan perbaikan hanya untuk Operator BMN (`BmnPolicy::viewCustody`);
+  - Policy baru `LoanPolicy`, `RepairPolicy`, `MasterDataPolicy`.
+- **Barang (AC10)**:
+  - daftar dengan saringan kategori, lokasi, seksi, status, dan kondisi;
+  - daftarkan barang dengan foto (`AttachItemPhoto`, `FileCategory::ItemPhoto`) dan ubah data (`UpdateItem`, `ItemDetailsData`); lokasi, status, dan kondisi tidak diubah di formulir;
+  - halaman detail: data, lokasi, status, peminjam saat ini, riwayat lokasi, riwayat pinjaman, dan riwayat perbaikan;
+  - aksi **Pinjamkan**, **Terima kembali**, **Pindahkan**, **Laporkan kerusakan**, dan **Perbarui perbaikan** (tahap hanya maju), semuanya lewat Action S6.
+- **Peminjaman** dan **Perbaikan**: daftar dengan saringan keadaan (belum kembali, terlambat, sudah kembali) dan tahap.
+- **Data rujukan**: kategori dan lokasi lewat Action `SaveMasterData`.
+- **Ringkasan** untuk Operator BMN: jumlah barang aktif, dipinjam, terlambat, diperbaiki, dan rusak; tabel pinjaman lewat jatuh tempo; polling 60 detik.
+- **Label QR (AC10)**:
+  - `GET /bmn/barang/{kode}` meneruskan ke detail barang setelah login (`FindItemByLabel`);
+  - aksi massal **Cetak label QR** membuka halaman HTML siap cetak `/bmn/label/cetak` (`BuildItemLabels`, SVG QR, kode inventaris, nama, lokasi; maksimal 200 label).
+- **Laporan XLSX (AC10)** di halaman Laporan: barang per lokasi, barang per seksi, barang dipinjam, barang rusak, dan biaya perbaikan per tahun (`ExportBmnReport`).
+- **Impor data awal** CSV atau XLSX dengan pemeriksaan per baris, semua atau tidak sama sekali (`ImportItems`, `App\Shared\Files\SpreadsheetReader`).
+- **Kejadian** `bmn.item.updated`, `bmn.item.photo_updated`, `bmn.item.imported`, `bmn.reference.saved`, `bmn.report.exported`, `bmn.label.printed`.
+- **Tes** `tests/Feature/Bmn`: `BmnPanelTest.php`, `BmnItemPanelTest.php`, `BmnImportExportTest.php`.
+
+### Diubah (S7)
+
+- `App\Modules\Bmn\Data\Input::validate()` menerima nama atribut pengganti (misalnya "nama kategori").
+- Tes metadata kejadian BMN dan Shared memakai `toEqual`, karena MySQL menyusun ulang kunci JSON.
+
+### Ditambahkan (S5 Persuratan: panel dan pustaka template, Tahap 2, v1.1.0)
+
+- **Panel `/persuratan`** ([ADR 0008](docs/adr/0008-panel-persuratan-template-dan-ekspor.md)):
+  - disusun `App\Shared\Filament\ModulePanel` (login hub, font lokal, avatar inisial, MFA), dipakai juga panel `/bmn` di S7;
+  - semua pegawai aktif boleh masuk; TOTP hanya wajib untuk staf (`RequireTwoFactorForStaff`, `User::requiresTwoFactor()`);
+  - menu operator tertutup lewat Policy.
+- **Pustaka template (AC09)**:
+  - halaman Pustaka template untuk semua pegawai: hanya template aktif dengan versi aktif, saring per kategori;
+  - resource Template untuk Operator Persuratan: buat template beserta versi pertama, ubah, hapus (soft delete), riwayat versi, unggah versi baru, jadikan versi aktif;
+  - berkas DOCX (diperiksa isinya, maksimal 10 MB) di disk privat;
+  - Action `CreateTemplate`, `UpdateTemplate`, `DeleteTemplate`, `UploadTemplateVersion`, `ActivateTemplateVersion`, `DownloadTemplate`; Policy `TemplatePolicy`.
+- **Rute unduh template** `GET /persuratan/template/{id}/unduh` (versi aktif) dan `GET /persuratan/template/versi/{id}/unduh` (versi tertentu, hanya operator dengan TOTP). Berkas template tidak lagi bisa diambil lewat `/berkas/{uuid}`.
+- **Register nomor (AC09)**:
+  - tabel dengan saringan jenis naskah, jalur, seksi, tahun, dan status;
+  - tombol **Ambil nomor** (`IssueLetterNumber`) dan **Batalkan nomor** dengan alasan (`CancelLetterNumber`);
+  - **Ekspor XLSX** sesuai saringan aktif, 13 kolom (Action `ExportLetterRegister`, sinkron lewat OpenSpout).
+- **Data rujukan**: kategori template, klasifikasi arsip (termasuk impor CSV), format nomor, dan jenis naskah, semuanya lewat Action `SaveReferenceData` dan `ReferenceDataPolicy`.
+- **Kejadian** di `app_events`:
+  - `surat.template.created`, `.updated`, `.deleted`, `.version_uploaded`, `.version_activated`, `.downloaded`;
+  - `surat.reference.saved`, `surat.reference.deleted`, `surat.classification.imported`;
+  - `surat.register.exported`.
+- **Tes** `tests/Feature/Persuratan`: `PersuratanPanelTest.php`, `TemplateLibraryTest.php`, `ReferenceDataPanelTest.php`, `LetterRegisterPanelTest.php`. Helper `fakeDocx()` dan `createTemplate()` di `tests/Pest.php`.
+
+### Diubah (S5)
+
+- `XlsxWorkbook` dipindah ke `App\Shared\Files` dan `InitialsAvatarProvider` ke `App\Shared\Filament`, karena kini dipakai lebih dari satu modul.
+- `FileCategory::hasDedicatedRoute()`: `StoredFilePolicy` menolak unduh `letter_template` dan `monthly_report` lewat rute berkas umum.
+- Tes metadata kejadian memakai `toEqual`, karena MySQL menyusun ulang kunci JSON.
+
 ### Ditambahkan (S8a Penguatan lintas seksi: pimpinan, dashboard, dan laporan bulanan, Tahap 4, v1.3.0)
 
 - **Peran pimpinan dengan cakupan unit** ([ADR 0007](docs/adr/0007-dashboard-pimpinan-dan-laporan-bulanan.md)):

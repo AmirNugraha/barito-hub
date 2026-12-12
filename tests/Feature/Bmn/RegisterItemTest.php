@@ -37,7 +37,7 @@ it('mendaftarkan barang dengan kode inventaris dan penempatan pertama', function
         ->and($item->locationHistories()->get(['from_location_id', 'to_location_id', 'moved_by'])->toArray())
         ->toBe([['from_location_id' => null, 'to_location_id' => locationId('Ruang TU'), 'moved_by' => $this->operator->id]])
         ->and(AppEvent::query()->where('event_type', 'bmn.item.created')->sole()->metadata)
-        ->toBe(['inventory_code' => $item->inventory_code, 'unit_id' => $item->unit_id, 'location_id' => $item->location_id]);
+        ->toEqual(['inventory_code' => $item->inventory_code, 'unit_id' => $item->unit_id, 'location_id' => $item->location_id]);
 });
 
 it('kode barang dan NUP diisi berpasangan dan pasangannya unik', function () {

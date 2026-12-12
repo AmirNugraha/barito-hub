@@ -63,7 +63,7 @@ it('mencatat backup gagal tanpa pesan eror dan mengirim email ke staf IT', funct
     $event = AppEvent::query()->where('event_type', 'backup.failed')->sole();
     expect($event->outcome)->toBe(EventOutcome::Failed)
         ->and($event->module)->toBe('shared')
-        ->and($event->metadata)->toBe(['disk' => 'backups', 'exception' => 'Exception'])
+        ->and($event->metadata)->toEqual(['disk' => 'backups', 'exception' => 'Exception'])
         ->and(json_encode($event->getAttributes()))->not->toContain('rahasia');
 
     Notification::assertSentTo(new Notifiable, BackupHasFailedNotification::class, function ($notification, array $channels, $notifiable): bool {
@@ -78,7 +78,7 @@ it('tidak mengirim email saat backup berhasil, tetapi mencatatnya', function () 
     event(new BackupWasSuccessful('backups', 'barito-hub'));
 
     Notification::assertNotSentTo(new Notifiable, BackupWasSuccessfulNotification::class);
-    expect(AppEvent::query()->where('event_type', 'backup.succeeded')->sole()->metadata)->toBe(['disk' => 'backups', 'encrypted' => true]);
+    expect(AppEvent::query()->where('event_type', 'backup.succeeded')->sole()->metadata)->toEqual(['disk' => 'backups', 'encrypted' => true]);
 });
 
 it('memperingatkan backup tanpa kata sandi di production', function () {
@@ -94,7 +94,7 @@ it('mencatat backup yang tidak sehat beserta nama pemeriksaannya', function () {
     event(new UnhealthyBackupWasFound('backups', 'barito-hub', collect([['check' => 'MaximumAgeInDays', 'message' => 'Backup terlalu lama']])));
 
     expect(AppEvent::query()->where('event_type', 'backup.unhealthy')->sole()->metadata)
-        ->toBe(['disk' => 'backups', 'checks' => ['MaximumAgeInDays']]);
+        ->toEqual(['disk' => 'backups', 'checks' => ['MaximumAgeInDays']]);
 });
 
 it('tidak mengirim email kegagalan bila alamat staf IT belum diisi', function () {

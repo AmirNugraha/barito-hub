@@ -56,7 +56,7 @@ it('mengimpor baris valid, memperbarui email yang sudah ada, dan melaporkan bari
 
     expect($report->failuresCsv())->toContain('baris,email,kesalahan')->toContain('6,unit@example.com')
         ->and(AppEvent::query()->where('event_type', 'user.imported')->sole()->metadata)
-        ->toBe(['created' => 1, 'updated' => 1, 'failed' => 4]);
+        ->toEqual(['created' => 1, 'updated' => 1, 'failed' => 4]);
 });
 
 it('menolak NIP yang sudah dipakai pegawai lain', function () {

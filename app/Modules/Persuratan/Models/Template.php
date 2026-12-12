@@ -2,8 +2,10 @@
 
 namespace App\Modules\Persuratan\Models;
 
+use App\Modules\Persuratan\Policies\TemplatePolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 #[Table('surat_templates')]
 #[Fillable(['category_id', 'title', 'description', 'is_active', 'current_version_id'])]
+#[UsePolicy(TemplatePolicy::class)]
 class Template extends Model
 {
     use SoftDeletes;

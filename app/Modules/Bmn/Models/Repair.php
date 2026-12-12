@@ -3,9 +3,11 @@
 namespace App\Modules\Bmn\Models;
 
 use App\Modules\Bmn\Enums\RepairStatus;
+use App\Modules\Bmn\Policies\RepairPolicy;
 use App\Shared\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -28,6 +30,7 @@ use LogicException;
  * @property-read Item $item
  */
 #[Table('bmn_repairs')]
+#[UsePolicy(RepairPolicy::class)]
 #[Fillable(['item_id', 'reported_at', 'reported_by', 'problem', 'action_taken', 'technician_or_vendor', 'cost', 'finished_at', 'status'])]
 class Repair extends Model
 {

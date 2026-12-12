@@ -2,8 +2,10 @@
 
 namespace App\Modules\Bmn\Models;
 
+use App\Modules\Bmn\Policies\MasterDataPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_active
  */
 #[Table('bmn_categories')]
+#[UsePolicy(MasterDataPolicy::class)]
 #[Fillable(['name', 'sort_order', 'is_active'])]
 class Category extends Model
 {

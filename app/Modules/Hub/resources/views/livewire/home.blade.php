@@ -34,6 +34,27 @@
         </section>
     @endif
 
+    @if ($favoriteSlugs !== null && $search === '')
+        <section aria-labelledby="judul-favorit" class="flex flex-col gap-3">
+            <h2 id="judul-favorit" class="flex items-center gap-2 text-lg font-semibold text-emerald-900 dark:text-emerald-200">
+                <x-heroicon-s-star class="size-5 text-amber-500" aria-hidden="true" />
+                {{ __('catalog.favorites.heading') }}
+            </h2>
+            @error('favorite')
+                <p role="alert" class="text-sm text-rose-700 dark:text-rose-300">{{ $message }}</p>
+            @enderror
+            @if ($pinned === [])
+                <p class="text-sm text-slate-600 dark:text-slate-300">{{ __('catalog.favorites.hint') }}</p>
+            @else
+                <ul role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($pinned as $service)
+                        @include('hub::partials.service-card', ['service' => $service, 'section' => 'favorit', 'favorite' => true, 'health' => $statuses[$service->slug] ?? null])
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
+
     <section aria-label="{{ __('catalog.services') }}">
         <p class="sr-only" aria-live="polite">{{ trans_choice('catalog.result_count', count($services), ['count' => count($services)]) }}</p>
 
@@ -44,7 +65,11 @@
         @else
             <ul role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($services as $service)
-                    @include('hub::partials.service-card', ['service' => $service])
+                    @include('hub::partials.service-card', [
+                        'service' => $service,
+                        'favorite' => $favoriteSlugs === null ? null : in_array($service->slug, $favoriteSlugs, true),
+                        'health' => $statuses[$service->slug] ?? null,
+                    ])
                 @endforeach
             </ul>
         @endif

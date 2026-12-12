@@ -44,7 +44,7 @@ it('meminjamkan barang: status dipinjam, kondisi keluar tercatat, kejadian tanpa
         ->and($this->item->fresh()?->openLoan?->id)->toBe($loan->id);
 
     $event = AppEvent::query()->where('event_type', 'bmn.loan.created')->sole();
-    expect($event->metadata)->toBe([
+    expect($event->metadata)->toEqual([
         'inventory_code' => $this->item->inventory_code,
         'unit_id' => $this->item->unit_id,
         'borrower_id' => $borrower->id,

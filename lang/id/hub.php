@@ -244,4 +244,12 @@ return [
         ],
     ],
 
+    'health' => [
+        'column' => 'Cek status',
+        'column_help' => 'Cek ketersediaan aplikasi dari hosting tiap 5 menit. Tidak tersedia untuk aplikasi khusus jaringan kantor.',
+        'office_only' => 'Cek status tidak bisa dipakai untuk aplikasi khusus jaringan kantor, karena tidak terjangkau dari hosting.',
+        'last' => 'Status terakhir',
+        'summary' => ':checked aplikasi dicek, :down tidak aktif, :changed berubah status, :pruned hasil lama dihapus.',
+    ],
+
 ];

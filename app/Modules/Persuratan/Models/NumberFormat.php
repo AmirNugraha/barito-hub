@@ -2,8 +2,10 @@
 
 namespace App\Modules\Persuratan\Models;
 
+use App\Modules\Persuratan\Policies\ReferenceDataPolicy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -21,6 +23,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  */
 #[Table('surat_number_formats')]
 #[Fillable(['name', 'pattern', 'reset_period', 'is_default', 'is_active'])]
+#[UsePolicy(ReferenceDataPolicy::class)]
 class NumberFormat extends Model
 {
     use LogsActivity;

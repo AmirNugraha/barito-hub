@@ -30,6 +30,7 @@
                     <a href="{{ route('home') }}" wire:navigate class="rounded px-1 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white">{{ __('catalog.nav_home') }}</a>
                     <a href="{{ route('about') }}" wire:navigate class="rounded px-1 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white">{{ __('catalog.nav_about') }}</a>
                     @auth
+                        <a href="{{ route('proposals.create') }}" wire:navigate class="rounded px-1 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white">{{ __('catalog.nav_proposals') }}</a>
                         @if (auth()->user()->canAccessPanel(filament()->getPanel('admin')))
                             <a href="{{ route('filament.admin.pages.dashboard') }}" class="rounded px-1 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white">{{ __('login.admin_panel') }}</a>
                         @endif

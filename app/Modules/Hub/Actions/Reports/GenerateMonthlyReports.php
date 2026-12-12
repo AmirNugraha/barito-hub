@@ -4,13 +4,13 @@ namespace App\Modules\Hub\Actions\Reports;
 
 use App\Modules\Hub\Models\MonthlyReport;
 use App\Modules\Hub\Reports\ReportSources;
-use App\Modules\Hub\Reports\XlsxWorkbook;
 use App\Shared\Actions\Files\DeleteStoredFile;
 use App\Shared\Actions\Files\StoreGeneratedFile;
 use App\Shared\Contracts\EventRecorder;
 use App\Shared\Data\ReportPeriod;
 use App\Shared\Enums\EventOutcome;
 use App\Shared\Enums\FileCategory;
+use App\Shared\Files\XlsxWorkbook;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;

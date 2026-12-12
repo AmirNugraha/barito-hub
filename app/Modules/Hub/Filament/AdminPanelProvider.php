@@ -2,10 +2,10 @@
 
 namespace App\Modules\Hub\Filament;
 
-use App\Modules\Hub\Filament\Support\InitialsAvatarProvider;
 use App\Modules\Hub\Http\Middleware\ApplyLoginSettings;
 use App\Modules\Hub\Settings\IdentitySettings;
 use App\Modules\Hub\Support\InstitutionIdentity;
+use App\Shared\Filament\InitialsAvatarProvider;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;

@@ -126,7 +126,7 @@ it('mencatat surat.number.issued ke app_events tanpa perihal dan tujuan', functi
     $event = AppEvent::query()->where('event_type', 'surat.number.issued')->sole();
 
     expect($event->module)->toBe('persuratan')
-        ->and($event->metadata)->toBe([
+        ->and($event->metadata)->toEqual([
             'full_number' => $letter->full_number,
             'document_type' => 'S',
             'channel' => 'non_srikandi',

@@ -2,19 +2,22 @@
 
 namespace App\Modules\Persuratan;
 
+use App\Modules\Persuratan\Filament\PersuratanPanelProvider;
 use App\Modules\Persuratan\Reports\LetterNumberSource;
 use App\Modules\Persuratan\Support\LetterUnitReferences;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * Modul Persuratan (template dan register nomor surat keluar).
- * S4: data, penomoran, dan tes konkurensi; panel /persuratan menyusul di S5.
+ * S4: data, penomoran, dan tes konkurensi. S5: panel /persuratan dan rute unduh template.
  * Tabel memakai prefiks surat_.
  */
 final class PersuratanServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->register(PersuratanPanelProvider::class);
+
         // Unit yang dirujuk register nomor tidak boleh dihapus (UnitPolicy).
         $this->app->tag([LetterUnitReferences::class], 'units.references');
 
@@ -25,5 +28,6 @@ final class PersuratanServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
     }
 }

@@ -121,10 +121,22 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->is_active && $this->hasRole(self::ROLE_LEADER);
     }
 
+    /**
+     * Pengguna dengan hak kelola atau hak lihat lintas seksi wajib TOTP (AC07).
+     * Pegawai biasa di panel /persuratan dan /bmn tidak wajib.
+     */
+    public function requiresTwoFactor(): bool
+    {
+        return $this->isAdministrator() || $this->isServiceOperator() || $this->isLetterOperator()
+            || $this->isBmnOperator() || $this->isLeader();
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return match ($panel->getId()) {
             'admin' => $this->isAdministrator() || $this->isServiceOperator() || $this->isLeader(),
+            // Semua pegawai aktif: pustaka template, barang, dan pinjamannya sendiri (S5, S7).
+            'persuratan', 'bmn' => $this->is_active,
             default => false,
         };
     }

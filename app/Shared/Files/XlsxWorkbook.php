@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Hub\Reports;
+namespace App\Shared\Files;
 
 use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Row;
@@ -9,7 +9,8 @@ use OpenSpout\Writer\XLSX\Writer;
 
 /**
  * Menulis beberapa lembar tabel ke satu berkas XLSX dengan OpenSpout v4 dan
- * mengembalikan isinya. Berkas sementara langsung dihapus.
+ * mengembalikan isinya. Berkas sementara langsung dihapus. Dipakai laporan
+ * bulanan (Hub) dan ekspor register/laporan modul.
  */
 final class XlsxWorkbook
 {

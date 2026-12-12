@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Hub\Filament\Support;
+namespace App\Shared\Filament;
 
 use Filament\AvatarProviders\Contracts\AvatarProvider;
 use Filament\Facades\Filament;

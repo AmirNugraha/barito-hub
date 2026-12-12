@@ -9,6 +9,7 @@ use App\Modules\Hub\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Modules\Hub\Http\Controllers\GoController;
 use App\Modules\Hub\Http\Controllers\MonthlyReportDownloadController;
 use App\Modules\Hub\Livewire\Home;
+use App\Modules\Hub\Livewire\ProposeService;
 use App\Modules\Hub\Livewire\ServicePage;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('web')->group(function (): void {
     Route::livewire('/', Home::class)->name('home');
     Route::livewire('/layanan/{slug}', ServicePage::class)->name('services.show');
+    Route::livewire('/usulan-layanan', ProposeService::class)->middleware('auth')->name('proposals.create');
     Route::view('/tentang', 'hub::about')->name('about');
     Route::get('/go/{slug}', GoController::class)->middleware('throttle:go')->name('go');
     Route::get('/akses-ditolak', AccessDeniedController::class)->name('access.denied');

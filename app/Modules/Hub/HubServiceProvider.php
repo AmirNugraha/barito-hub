@@ -9,6 +9,7 @@ use App\Modules\Hub\Access\Rules\RegisteredUserRule;
 use App\Modules\Hub\Access\Rules\RoleRule;
 use App\Modules\Hub\Access\Rules\UnitRule;
 use App\Modules\Hub\Catalog\CatalogCache;
+use App\Modules\Hub\Console\CheckApplicationsCommand;
 use App\Modules\Hub\Console\EmergencyAdminCommand;
 use App\Modules\Hub\Console\MonthlyReportCommand;
 use App\Modules\Hub\Console\RefreshOfficeIpCommand;
@@ -20,6 +21,7 @@ use App\Modules\Hub\Infrastructure\ChillerlanQrCodeGenerator;
 use App\Modules\Hub\Infrastructure\DatabaseClickRecorder;
 use App\Modules\Hub\Infrastructure\DdnsOfficeIpProvider;
 use App\Modules\Hub\Infrastructure\HostResolver;
+use App\Modules\Hub\Infrastructure\HttpHealthChecker;
 use App\Modules\Hub\Infrastructure\ManualOfficeIpProvider;
 use App\Modules\Hub\Infrastructure\PhpHostResolver;
 use App\Modules\Hub\Listeners\RecordApplicationClick;
@@ -32,6 +34,7 @@ use App\Modules\Hub\Settings\IdentitySettings;
 use App\Modules\Hub\Support\IdentityFileReferences;
 use App\Modules\Hub\Support\InstitutionIdentity;
 use App\Shared\Contracts\ClickRecorder;
+use App\Shared\Contracts\HealthChecker;
 use App\Shared\Contracts\QrCodeGenerator;
 use App\Shared\Models\User;
 use App\Shared\Retention\AppEventRetention;
@@ -70,6 +73,7 @@ final class HubServiceProvider extends ServiceProvider
         $this->app->register(AdminPanelProvider::class);
 
         $this->app->bind(QrCodeGenerator::class, ChillerlanQrCodeGenerator::class);
+        $this->app->bind(HealthChecker::class, HttpHealthChecker::class);
         $this->app->bind(ClickRecorder::class, DatabaseClickRecorder::class);
         $this->app->bind(HostResolver::class, PhpHostResolver::class);
         $this->app->singleton(CatalogCache::class);
@@ -170,12 +174,14 @@ final class HubServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([RefreshOfficeIpCommand::class, EmergencyAdminCommand::class, MonthlyReportCommand::class]);
+        $this->commands([RefreshOfficeIpCommand::class, EmergencyAdminCommand::class, MonthlyReportCommand::class, CheckApplicationsCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command(RefreshOfficeIpCommand::class)->everyFiveMinutes()->withoutOverlapping();
             // Laporan bulan lalu, tanggal 1 pukul 07.00 WITA (zona waktu aplikasi).
             $schedule->command(MonthlyReportCommand::class)->monthlyOn(1, '07:00')->withoutOverlapping();
+            // Cek status aplikasi yang ditandai (F12, S8b).
+            $schedule->command(CheckApplicationsCommand::class)->everyFiveMinutes()->withoutOverlapping(10);
         });
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Hub\Livewire;
 
 use App\Modules\Hub\Actions\Catalog\RecordCatalogVisit;
+use App\Modules\Hub\Catalog\ApplicationHealth;
 use App\Modules\Hub\Catalog\CatalogRepository;
 use App\Modules\Hub\Catalog\CatalogService;
 use Illuminate\Contracts\View\View;
@@ -30,7 +31,7 @@ final class ServicePage extends Component
         $service = $catalog->find($this->slug);
         abort_if(! $service instanceof CatalogService, 404);
 
-        return view('hub::livewire.service-page', ['service' => $service])
+        return view('hub::livewire.service-page', ['service' => $service, 'health' => app(ApplicationHealth::class)])
             ->title($service->name.' · '.config('app.name'));
     }
 }

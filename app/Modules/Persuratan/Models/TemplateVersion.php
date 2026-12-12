@@ -2,10 +2,12 @@
 
 namespace App\Modules\Persuratan\Models;
 
+use App\Modules\Persuratan\Policies\TemplatePolicy;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -25,6 +27,7 @@ use Illuminate\Support\Carbon;
  */
 #[Table('surat_template_versions')]
 #[Fillable(['template_id', 'version', 'file_id', 'notes', 'uploaded_by'])]
+#[UsePolicy(TemplatePolicy::class)]
 class TemplateVersion extends Model
 {
     public const UPDATED_AT = null;

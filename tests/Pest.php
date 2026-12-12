@@ -17,19 +17,25 @@ use App\Modules\Hub\Models\Application;
 use App\Modules\Hub\Models\Service;
 use App\Modules\Persuratan\Actions\CancelLetterNumber;
 use App\Modules\Persuratan\Actions\IssueLetterNumber;
+use App\Modules\Persuratan\Actions\Templates\CreateTemplate;
 use App\Modules\Persuratan\Data\IssueNumberData;
+use App\Modules\Persuratan\Data\TemplateData;
 use App\Modules\Persuratan\database\seeders\PersuratanSeeder;
 use App\Modules\Persuratan\Models\Classification;
 use App\Modules\Persuratan\Models\DocumentType;
 use App\Modules\Persuratan\Models\OutgoingLetter;
+use App\Modules\Persuratan\Models\Template;
+use App\Modules\Persuratan\Models\TemplateCategory;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -146,6 +152,36 @@ function letterInput(array $overrides = []): array
 function issueLetter(User $operator, array $overrides = []): OutgoingLetter
 {
     return app(IssueLetterNumber::class)($operator, IssueNumberData::fromInput(letterInput($overrides)));
+}
+
+/**
+ * DOCX tiruan: arsip ZIP sungguhan, agar pemeriksaan MIME (finfo) lolos.
+ */
+function fakeDocx(string $name = 'surat.docx', string $text = 'Isi template'): UploadedFile
+{
+    $path = sys_get_temp_dir().'/hub-test-'.Str::uuid7().'.docx';
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::CREATE);
+    $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    $zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'.$text.'</w:t></w:r></w:p></w:body></w:document>');
+    $zip->close();
+
+    $contents = (string) file_get_contents($path);
+    unlink($path);
+
+    return UploadedFile::fake()->createWithContent($name, $contents);
+}
+
+function createTemplate(User $operator, array $overrides = [], ?UploadedFile $file = null): Template
+{
+    $category = TemplateCategory::query()->firstOrCreate(['name' => 'Surat dinas']);
+
+    return app(CreateTemplate::class)($operator, TemplateData::fromInput(array_merge([
+        'category_id' => $category->id,
+        'title' => 'Undangan rapat',
+        'description' => null,
+        'is_active' => true,
+    ], $overrides)), $file ?? fakeDocx());
 }
 
 function typeId(string $code): int
