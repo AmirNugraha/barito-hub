@@ -19,13 +19,17 @@ final class DeleteStoredFile
         private readonly EventRecorder $events,
     ) {}
 
-    public function __invoke(StoredFile $file, ?Authenticatable $actor = null): void
+    /**
+     * @param  string|null  $reason  alasan sistem, misalnya "orphan" dari hub:prune-files
+     */
+    public function __invoke(StoredFile $file, ?Authenticatable $actor = null, ?string $reason = null): void
     {
         $this->storage->delete($file->path);
         $file->delete();
 
-        $this->events->record('file.deleted', 'shared', EventOutcome::Success, $file, $actor, [
+        $this->events->record('file.deleted', 'shared', EventOutcome::Success, $file, $actor, array_filter([
             'category' => $file->category->value,
-        ]);
+            'reason' => $reason,
+        ]));
     }
 }

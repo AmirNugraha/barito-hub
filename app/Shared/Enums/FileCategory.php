@@ -6,12 +6,14 @@ namespace App\Shared\Enums;
  * Kategori unggahan beserta aturannya (BSSN kategori k): ekstensi yang boleh,
  * MIME hasil deteksi isi (bukan dari klien) untuk tiap ekstensi, ukuran
  * maksimal, dan klasifikasi bawaan. Kategori baru ditambah saat dipakai
- * (misalnya template surat DOCX di S4).
+ * (template surat DOCX ditambah di S4).
  */
 enum FileCategory: string
 {
     case IdentityLogo = 'identity_logo';
     case EmployeeImport = 'employee_import';
+    case LetterTemplate = 'letter_template';
+    case ItemPhoto = 'item_photo';
 
     /**
      * @return array<string, list<string>> ekstensi => MIME yang diterima
@@ -29,6 +31,16 @@ enum FileCategory: string
             self::EmployeeImport => [
                 'csv' => ['text/csv', 'text/plain', 'application/csv'],
             ],
+            // DOCX adalah arsip ZIP; finfo bisa mengenalinya sebagai salah satu dari keduanya.
+            self::ItemPhoto => [
+                'jpg' => ['image/jpeg'],
+                'jpeg' => ['image/jpeg'],
+                'webp' => ['image/webp'],
+                'png' => ['image/png'],
+            ],
+            self::LetterTemplate => [
+                'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
+            ],
         };
     }
 
@@ -36,6 +48,8 @@ enum FileCategory: string
     {
         return match ($this) {
             self::IdentityLogo, self::EmployeeImport => 1024,
+            self::LetterTemplate => 10240,
+            self::ItemPhoto => 2048,
         };
     }
 
@@ -44,6 +58,10 @@ enum FileCategory: string
         return match ($this) {
             self::IdentityLogo => FileClassification::Public,
             self::EmployeeImport => FileClassification::Restricted,
+            // Semua pegawai aktif boleh mengunduh template versi aktif (AC09).
+            self::LetterTemplate => FileClassification::Internal,
+            // Foto barang BMN untuk pegawai yang login (S6; unggah di panel /bmn S7).
+            self::ItemPhoto => FileClassification::Internal,
         };
     }
 
@@ -57,6 +75,8 @@ enum FileCategory: string
         $mimes = match ($this) {
             self::IdentityLogo => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
             self::EmployeeImport => ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'],
+            self::LetterTemplate => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+            self::ItemPhoto => ['image/jpeg', 'image/webp', 'image/png'],
         };
 
         return $mimes;
@@ -64,6 +84,6 @@ enum FileCategory: string
 
     public function isImage(): bool
     {
-        return $this === self::IdentityLogo;
+        return in_array($this, [self::IdentityLogo, self::ItemPhoto], true);
     }
 }

@@ -1,6 +1,6 @@
 # Kamus data Barito Hub
 
-Versi: S3 Pengerasan dan backup (11 Desember 2026; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
+Versi: S6 BMN, data, peminjaman, dan perbaikan (12 Desember 2026; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
 
 Kamus ini wajib diperbarui setiap kali ada migrasi baru. Basis data adalah MySQL 8 (atau MariaDB 10.6+) dengan charset `utf8mb4_unicode_ci`. Waktu disimpan dalam zona aplikasi `Asia/Makassar` (WITA).
 
@@ -123,13 +123,31 @@ Jenis kejadian tambahan pada S3 (pengerasan, berkas, retensi, backup):
 | `system.error` | shared | Eksepsi tak tertangani (`RecordSystemError`), paling banyak 1 per menit per kelas | `exception` (nama kelas saja, tanpa pesan) |
 | `file.uploaded` | shared | `StoreUploadedFile` (subjek = `stored_files`) | `category`, `mime`, `size` |
 | `file.downloaded` | shared | `/berkas/{id}` untuk berkas internal atau terbatas (berkas umum tidak dicatat) | `category` |
-| `file.deleted` | shared | `DeleteStoredFile`, misalnya logo lama diganti | `category` |
+| `file.deleted` | shared | `DeleteStoredFile`, misalnya logo lama diganti, atau berkas yatim yang dihapus `hub:prune-files` | `category`, `reason` (`orphan` untuk `hub:prune-files`) |
 | `data.pruned` | shared | `hub:prune-logs`; outcome `failed` bila berhenti karena rekap gagal | `table`, `deleted`, `before` (tanggal batas), `retention_months` |
 | `backup.succeeded` | shared | `BackupWasSuccessful` | `disk`, `encrypted` |
 | `backup.unencrypted` | shared | Backup berhasil tanpa `BACKUP_ARCHIVE_PASSWORD` di production (outcome `failed`) | `disk` |
 | `backup.failed` | shared | `BackupHasFailed` | `disk`, `exception` (nama kelas saja) |
 | `backup.unhealthy` | shared | `UnhealthyBackupWasFound` (`backup:monitor`) | `disk`, `checks` |
 | `backup.cleanup_failed` | shared | `CleanupHasFailed` | `disk` |
+
+Jenis kejadian tambahan pada S4 (Persuratan):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `surat.number.issued` | persuratan | `IssueLetterNumber` (subjek = `surat_outgoing`, pelaku = operator) | `full_number`, `document_type` (kode), `channel`, `unit_id`, `classification` (kode). Perihal dan tujuan **tidak** dicatat |
+| `surat.number.cancelled` | persuratan | `CancelLetterNumber` | `full_number`, `document_type_id`. Alasan hanya disimpan di `surat_outgoing` |
+
+Jenis kejadian tambahan pada S6 (BMN):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `bmn.item.created` | bmn | `RegisterItem` (subjek = barang) | `inventory_code`, `unit_id`, `location_id` |
+| `bmn.loan.created` | bmn | `BorrowItem` (subjek = pinjaman) | `inventory_code`, `unit_id`, `borrower_id`, `due_at`. Keperluan **tidak** dicatat |
+| `bmn.loan.returned` | bmn | `ReturnItem` | `inventory_code`, `unit_id`, `condition_in`, `late` |
+| `bmn.item.moved` | bmn | `MoveItem` | `inventory_code`, `from_location_id`, `to_location_id` |
+| `bmn.repair.created` | bmn | `RecordRepair` (subjek = perbaikan) | `inventory_code`, `unit_id`. Uraian kerusakan **tidak** dicatat |
+| `bmn.repair.updated` | bmn | `UpdateRepairStatus` | `inventory_code`, `status`, `cost` |
 
 ## Tabel log modul Hub (S2)
 
@@ -228,7 +246,7 @@ Model: `App\Shared\Models\StoredFile` (UUID, soft delete). Isi berkas ada di dis
 | Kolom | Tipe | Null | Keterangan | Klasifikasi |
 | --- | --- | --- | --- | --- |
 | id | char(36) | tidak | UUID v7, kunci utama dan pengenal di URL | Internal |
-| category | varchar(40) | tidak | Enum `FileCategory`: `identity_logo`, `employee_import` | Internal |
+| category | varchar(40) | tidak | Enum `FileCategory`: `identity_logo`, `employee_import`, `letter_template`, `item_photo` | Internal |
 | classification | varchar(10) | tidak | Enum `FileClassification`: `umum`, `internal`, `terbatas` | Internal |
 | disk | varchar(40) | tidak | Nama disk Laravel | Internal |
 | path | varchar(255) | tidak | Path di disk (nama UUID, bukan nama asli) | Internal |
@@ -238,7 +256,7 @@ Model: `App\Shared\Models\StoredFile` (UUID, soft delete). Isi berkas ada di dis
 | size | bigint unsigned | tidak | Ukuran dalam byte (setelah sanitasi SVG) | Internal |
 | sha256 | char(64) | tidak | SHA-256 isi berkas yang disimpan | Internal |
 | owner_id | bigint unsigned | ya | Pengunggah (tanpa FK) | Internal |
-| fileable_type, fileable_id | varchar, bigint | ya | Pemilik polimorfik (dipakai mulai S4) | Internal |
+| fileable_type, fileable_id | varchar, bigint | ya | Pemilik polimorfik (template surat mulai S5). Berkas tanpa pemilik yang tidak dirujuk modul (tag `files.references`, misalnya logo di Pengaturan) dihapus `hub:prune-files` setelah 24 jam | Internal |
 | created_at, updated_at, deleted_at | timestamp | ya | `deleted_at` = isi berkas sudah dihapus dari disk | Internal |
 
 Indeks: `(category, created_at)`, `owner_id`, `(fileable_type, fileable_id)`. Kolom sinkronisasi Google Drive ditunda ke Tahap 5 (ADR 0004).
@@ -249,6 +267,228 @@ Aturan kategori:
 | --- | --- | --- | --- | --- |
 | `identity_logo` | png, jpg/jpeg, webp, svg | 1 MB | umum | SVG dibersihkan `SvgSanitizer`; gambar raster diperiksa `getimagesize` |
 | `employee_import` | csv | 1 MB | terbatas | Berkas impor sementara (`storage/app/private/imports`), dihapus setelah diproses dan tidak dicatat di `stored_files` |
+| `letter_template` | docx | 10 MB | internal | Template surat Persuratan (S4); semua pegawai aktif boleh mengunduh versi aktif |
+| `item_photo` | jpg/jpeg, webp, png | 2 MB | internal | Foto barang BMN (S6; unggah di panel S7); gambar raster diperiksa `getimagesize` |
+
+## Tabel modul Persuratan (S4)
+
+Migrasi di `app/Modules/Persuratan/database/migrations`, prefiks `surat_`. Hub hanya menerbitkan dan mencatat nomor surat keluar dan naskah lain. Berkas surat tidak disimpan, karena dikelola di SRIKANDI, dan nomor surat masuk SRIKANDI tidak dicatat. Keputusan penomoran ada di [ADR 0005](../adr/0005-penomoran-surat-per-jenis-naskah.md).
+
+### `surat_number_formats`: format nomor
+
+Model: `App\Modules\Persuratan\Models\NumberFormat` (activitylog `persuratan`).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| name | varchar(100) | tidak | Nama format, unik (bawaan `Bawaan`) | Internal |
+| pattern | varchar(200) | tidak | Pola, misalnya `{jenis}.{urut}/{klasifikasi}/{unit}/{bulan_romawi}/{tahun}`. Wajib memuat `{urut}`, `{jenis}`, `{tahun}`; placeholder lain: `{urut:N}`, `{klasifikasi}`, `{unit}`, `{bulan}`, `{bulan_romawi}` | Internal |
+| reset_period | varchar(20) | tidak | `yearly`: urutan dimulai dari 1 tiap tahun | Internal |
+| is_default | boolean | tidak | Format untuk jenis naskah baru | Internal |
+| is_active | boolean | tidak | Format nonaktif tidak bisa dipakai menerbitkan nomor | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+### `surat_document_types`: jenis naskah
+
+Model: `App\Modules\Persuratan\Models\DocumentType`. Urutan nomor terpisah per jenis naskah.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| code | varchar(20) | tidak | Kode unik untuk `{jenis}`. Bawaan: `S`, `ND`, `ST`, `SK`, `BA`, `SE`, `KET`, `UND` (dicek staf TU) | Internal |
+| name | varchar(100) | tidak | Nama jenis naskah | Internal |
+| format_id | bigint unsigned | tidak | FK `surat_number_formats` (RESTRICT) | Internal |
+| is_active | boolean | tidak | | Internal |
+| sort_order | int unsigned | tidak | Urutan tampil | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+### `surat_counters`: nomor terakhir
+
+Model: `App\Modules\Persuratan\Models\Counter`. Hanya diubah `IssueLetterNumber` di dalam transaksi, dengan baris dikunci `SELECT ... FOR UPDATE`.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| document_type_id | bigint unsigned | tidak | FK `surat_document_types` (RESTRICT) | Internal |
+| year | smallint unsigned | tidak | Tahun tanggal surat | Internal |
+| last_number | int unsigned | tidak | Nomor urut terakhir yang diterbitkan; tidak pernah turun (nomor batal tidak dipakai ulang) | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+Indeks: unik `(document_type_id, year)`.
+
+### `surat_classifications`: klasifikasi arsip
+
+Model: `App\Modules\Persuratan\Models\Classification`. Kode resmi Lampiran II Permenhut 4/2026 diimpor dari `docs/data/klasifikasi-arsip.csv`. CSV itu diisi staf TU dengan kolom `kode,nama[,aktif]`, pemisah koma atau titik koma; contoh baris: `KEU.01.03,Pelaksanaan anggaran,1`. Impor dilakukan lewat `ClassificationSeeder` atau Action `ImportClassifications`.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| code | varchar(50) | tidak | Kode unik, huruf besar dan angka dengan titik, misalnya `KEU.01.03` | Internal |
+| name | varchar(255) | tidak | Uraian klasifikasi | Internal |
+| parent_id | bigint unsigned | ya | Induk, diturunkan dari kode (`KEU.01` untuk `KEU.01.03`); FK ke tabel ini (SET NULL) | Internal |
+| level | tinyint unsigned | tidak | Jumlah segmen kode (1 sampai 6) | Internal |
+| is_active | boolean | tidak | Klasifikasi nonaktif tidak bisa dipakai menerbitkan nomor | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+Indeks: unik `code`, `(is_active, code)`. Di environment local, `PersuratanLocalSeeder` menambah kode `UJI` dan `UJI.01` untuk uji coba; kode ini tidak dibuat di production.
+
+### `surat_outgoing`: register nomor surat keluar dan naskah lain
+
+Model: `App\Modules\Persuratan\Models\OutgoingLetter` (Policy `LetterNumberPolicy`, activitylog `persuratan` untuk `status` dan `cancel_reason`). Baris tidak pernah dihapus: model menolak `delete`, dan nomor batal tetap tercatat.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| full_number | varchar(150) | tidak | Nomor lengkap hasil format, **unik** | Internal |
+| sequence | int unsigned | tidak | Nomor urut dalam (jenis, tahun) | Internal |
+| year | smallint unsigned | tidak | Tahun tanggal surat | Internal |
+| document_type_id | bigint unsigned | tidak | FK `surat_document_types` (RESTRICT) | Internal |
+| format_id | bigint unsigned | tidak | Format yang dipakai saat terbit; FK (RESTRICT) | Internal |
+| classification_id | bigint unsigned | tidak | FK `surat_classifications` (RESTRICT) | Internal |
+| unit_id | bigint unsigned | tidak | Seksi pengusul; FK `units` (RESTRICT). Unit yang dirujuk tidak bisa dihapus (`UnitPolicy`), hanya dinonaktifkan | Internal |
+| operator_id | bigint unsigned | tidak | Operator Persuratan penerbit; FK `users` (RESTRICT) | Internal |
+| letter_date | date | tidak | Tanggal surat: tahun berjalan atau tahun sebelumnya | Internal |
+| subject | varchar(500) | tidak | Perihal. **Tidak** ikut dicatat ke `app_events` | Internal |
+| recipient | varchar(255) | tidak | Tujuan surat. Bisa berisi nama orang; **tidak** ikut ke `app_events` | Pribadi |
+| signatory | varchar(150) | tidak | Penandatangan (jabatan atau nama) | Internal |
+| channel | varchar(20) | tidak | Enum `LetterChannel`: `srikandi`, `non_srikandi` | Internal |
+| srikandi_ref | varchar(100) | ya | Nomor referensi SRIKANDI untuk penelusuran (opsional) | Internal |
+| status | varchar(20) | tidak | Enum `LetterStatus`: `terpakai`, `batal` | Internal |
+| cancel_reason | varchar(500) | ya | Alasan pembatalan (10 sampai 500 karakter) | Internal |
+| cancelled_by | bigint unsigned | ya | Pembatal; FK `users` (RESTRICT) | Internal |
+| cancelled_at | timestamp | ya | | Internal |
+| created_at, updated_at | timestamp | ya | `created_at` = waktu nomor diambil | Internal |
+
+Indeks:
+
+- unik `full_number` dan unik `(document_type_id, year, sequence)`;
+- `(year, document_type_id)`, `(unit_id, year)`, `(status, year)`, `letter_date`.
+
+### `surat_template_categories`, `surat_templates`, `surat_template_versions`: pustaka template
+
+Tabelnya dibuat di S4; panel unggah dan unduh dibangun di S5.
+
+| Tabel | Kolom utama | Catatan |
+| --- | --- | --- |
+| `surat_template_categories` | id, name (unik), sort_order | Nota dinas, surat undangan, dan seterusnya |
+| `surat_templates` | id, category_id (FK RESTRICT), title, description, is_active, current_version_id (FK ke versi, SET NULL), soft delete | Pegawai hanya melihat versi yang ditunjuk `current_version_id` |
+| `surat_template_versions` | id, template_id (FK CASCADE), version, file_id (UUID `stored_files`, RESTRICT), notes, uploaded_by (FK `users`, SET NULL), created_at; unik `(template_id, version)` | Riwayat versi tidak hilang saat template diganti |
+
+## Tabel modul BMN (S6)
+
+Migrasi di `app/Modules/Bmn/database/migrations`, prefiks `bmn_`. Ini pencatatan operasional perangkat elektronik, bukan penatausahaan BMN resmi. Status barang hanya diubah lewat Action (`BorrowItem`, `ReturnItem`, `RecordRepair`, `UpdateRepairStatus`), dan lokasinya hanya lewat `RegisterItem` dan `MoveItem`. Keputusan rinci ada di [ADR 0006](../adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md).
+
+### `bmn_categories`: kategori barang
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| name | varchar(100) | tidak | Nama unik. Bawaan: Laptop, PC, Printer, Proyektor, Kamera, GPS, Drone, Lainnya | Internal |
+| sort_order | int unsigned | tidak | Urutan tampil | Internal |
+| is_active | boolean | tidak | Kategori nonaktif tidak bisa dipakai untuk barang baru | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+### `bmn_locations`: lokasi simpan
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| building | varchar(100) | tidak | Gedung | Internal |
+| room | varchar(100) | tidak | Ruang; unik bersama gedung | Internal |
+| description | varchar(255) | ya | | Internal |
+| is_active | boolean | tidak | Lokasi nonaktif tidak bisa menjadi tujuan pindah | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+### `bmn_items`: barang
+
+Model: `App\Modules\Bmn\Models\Item` (Policy `BmnPolicy`, activitylog `bmn`, soft delete).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| inventory_code | varchar(20) | ya | Kode inventaris hub `BMN-00042`, unik; diisi `RegisterItem` setelah insert. Dipakai label QR `/bmn/barang/{kode}` (S7) | Internal |
+| category_id | bigint unsigned | tidak | FK `bmn_categories` (RESTRICT) | Internal |
+| location_id | bigint unsigned | tidak | Lokasi simpan sekarang; FK `bmn_locations` (RESTRICT) | Internal |
+| unit_id | bigint unsigned | tidak | Seksi penanggung jawab; FK `units` (RESTRICT). Unit yang dirujuk tidak bisa dihapus | Internal |
+| asset_code | varchar(30) | ya | Kode barang resmi; diisi berpasangan dengan `nup` | Internal |
+| nup | int unsigned | ya | Nomor urut pendaftaran; unik bersama `asset_code` | Internal |
+| name | varchar(150) | tidak | Nama barang | Internal |
+| brand, model, serial_number | varchar(100) | ya | Merek, model, nomor seri | Internal |
+| acquisition_year | smallint unsigned | ya | Tahun perolehan (1950 sampai tahun berjalan) | Internal |
+| condition | varchar(20) | tidak | Enum `ItemCondition`: `baik`, `rusak_ringan`, `rusak_berat` | Internal |
+| status | varchar(20) | tidak | Enum `ItemStatus`: `tersedia`, `dipinjam`, `diperbaiki`, `tidak_aktif` | Internal |
+| photo_file_id | char(36) | ya | Foto barang; FK `stored_files` (SET NULL), kategori `item_photo` (unggah di S7) | Internal |
+| notes | text | ya | Catatan | Internal |
+| created_at, updated_at, deleted_at | timestamp | ya | | Internal |
+
+Indeks:
+
+- unik `inventory_code` dan unik `(asset_code, nup)`;
+- `(status, condition)`, `(unit_id, status)`, `location_id`.
+
+Barang bisa dipinjam hanya bila berstatus `tersedia` dan kondisinya bukan `rusak_berat`.
+
+### `bmn_location_histories`: riwayat lokasi
+
+Model: `LocationHistory` (menolak delete).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| item_id | bigint unsigned | tidak | FK `bmn_items` (CASCADE) | Internal |
+| from_location_id | bigint unsigned | ya | Lokasi asal; null = penempatan pertama saat didaftarkan | Internal |
+| to_location_id | bigint unsigned | tidak | Lokasi tujuan | Internal |
+| moved_at | timestamp | tidak | | Internal |
+| moved_by | bigint unsigned | ya | Operator; FK `users` (RESTRICT) | Internal |
+| notes | varchar(255) | ya | | Internal |
+| created_at | timestamp | ya | | Internal |
+
+### `bmn_loans`: peminjaman
+
+Model: `Loan` (menolak delete; scope `open()` dan `overdue()`).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| item_id | bigint unsigned | tidak | FK `bmn_items` (RESTRICT) | Internal |
+| borrower_id | bigint unsigned | tidak | Pegawai peminjam (aktif); FK `users` (RESTRICT) | Pribadi |
+| purpose | varchar(255) | tidak | Keperluan; **tidak** ikut ke `app_events` | Internal |
+| borrowed_at | timestamp | tidak | | Internal |
+| due_at | timestamp | tidak | Jatuh tempo; tanggal tanpa jam berarti 23.59.59 | Internal |
+| returned_at | timestamp | ya | Diisi `ReturnItem`; kosong = pinjaman terbuka | Internal |
+| condition_out, condition_in | varchar(20) | tidak/ya | Kondisi saat keluar dan kembali (`ItemCondition`) | Internal |
+| handled_by | bigint unsigned | tidak | Operator yang mencatat pinjam | Internal |
+| returned_handled_by | bigint unsigned | ya | Operator yang mencatat kembali | Internal |
+| open_item_id | bigint unsigned | ya | **Kolom generated** `item_id` selama `returned_at` kosong; indeks unik: satu pinjaman terbuka per barang | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+Indeks: unik `open_item_id`, `(item_id, borrowed_at)`, `(borrower_id, borrowed_at)`, `(returned_at, due_at)`.
+
+### `bmn_repairs`: perbaikan
+
+Model: `Repair` (menolak delete).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| item_id | bigint unsigned | tidak | FK `bmn_items` (RESTRICT) | Internal |
+| reported_at, reported_by | timestamp, bigint | tidak | Waktu dan operator pelapor | Internal |
+| problem | varchar(1000) | tidak | Uraian kerusakan; **tidak** ikut ke `app_events` | Internal |
+| action_taken | varchar(1000) | ya | Tindakan | Internal |
+| technician_or_vendor | varchar(150) | ya | Teknisi atau penyedia jasa | Internal |
+| cost | decimal(14,2) | ya | Biaya (rupiah) | Internal |
+| finished_at | timestamp | ya | Diisi di tahap `selesai` atau `tidak_bisa_diperbaiki` | Internal |
+| status | varchar(30) | tidak | Enum `RepairStatus`: `dilaporkan`, `dikerjakan`, `selesai`, `tidak_bisa_diperbaiki`; hanya maju | Internal |
+| open_item_id | bigint unsigned | ya | **Kolom generated** `item_id` selama tahap `dilaporkan`/`dikerjakan`; indeks unik: satu perbaikan terbuka per barang | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+Pengaruh tahap ke barang:
+
+| Tahap | Status barang | Kondisi barang |
+| --- | --- | --- |
+| `dilaporkan`, `dikerjakan` | `diperbaiki` | tetap |
+| `selesai` | `tersedia` | `baik` atau `rusak_ringan` |
+| `tidak_bisa_diperbaiki` | `tidak_aktif` | `rusak_berat` |
 
 ## Tabel katalog (modul Hub, S1)
 
@@ -402,4 +642,16 @@ services 1 ──< applications  (CASCADE)
 services 1 ──< announcements (CASCADE; null = pengumuman umum)
 services >──< users         (service_user: operator layanan)
 tags >──< services          (taggables, polimorfik)
+surat_number_formats 1 ──< surat_document_types (RESTRICT)
+surat_document_types 1 ──< surat_counters       (RESTRICT; unik per tahun)
+surat_document_types/formats/classifications 1 ──< surat_outgoing (RESTRICT)
+units 1 ──< surat_outgoing (unit_id, RESTRICT; unit dirujuk tidak bisa dihapus)
+users 1 ──< surat_outgoing (operator_id, cancelled_by; RESTRICT)
+surat_classifications 1 ──< surat_classifications (parent_id, SET NULL)
+surat_template_categories 1 ──< surat_templates 1 ──< surat_template_versions >── 1 stored_files
+bmn_categories/bmn_locations 1 ──< bmn_items (RESTRICT)
+units 1 ──< bmn_items (unit_id, RESTRICT; unit dirujuk tidak bisa dihapus)
+bmn_items 1 ──< bmn_location_histories (CASCADE), bmn_loans, bmn_repairs (RESTRICT)
+users 1 ──< bmn_loans (borrower_id, handled_by, returned_handled_by; RESTRICT)
+bmn_items >── 1 stored_files (photo_file_id, SET NULL)
 ```

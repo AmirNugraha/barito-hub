@@ -133,6 +133,7 @@ Jadwal (WITA):
 | `backup:clean` | 00.50 |
 | `backup:run` | 01.00 |
 | `hub:prune-logs` | 02.00 |
+| `hub:prune-files` (berkas unggahan yatim > 24 jam) | 02.15 |
 | `backup:monitor` | 08.00 |
 
 Konfigurasi produksi ada di `.env.production.example` (`APP_DEBUG=false`, `FORCE_HTTPS=true`, `SESSION_SECURE_COOKIE=true`, `BACKUP_*`). Langkah lengkapnya ada di [docs/operasional/deploy.md](docs/operasional/deploy.md).
@@ -152,11 +153,22 @@ Konfigurasi produksi ada di `.env.production.example` (`APP_DEBUG=false`, `FORCE
 | Buat atau reset akun darurat | `php artisan hub:emergency-admin {email}` |
 | Rekap harian (hari yang terlewat, atau satu tanggal) | `php artisan hub:rollup-daily [--date=Y-m-d] [--from=Y-m-d]` |
 | Rekap lalu bersihkan log yang lewat masa simpan | `php artisan hub:prune-logs` |
+| Hapus berkas unggahan yatim (> 24 jam, tidak dipakai) | `php artisan hub:prune-files` |
+| Impor ulang klasifikasi arsip dari `docs/data/klasifikasi-arsip.csv` | `php artisan db:seed --class="App\Modules\Persuratan\database\seeders\ClassificationSeeder"` |
 | Pemeriksaan kesehatan (DB, disk, backup, cron, antrean, rekap) | `php artisan hub:health` |
 | Backup sekarang / daftar arsip | `php artisan backup:run` / `php artisan backup:list` |
 | Audit paket JavaScript | `npm audit --audit-level=high` |
 
 Tes memakai SQLite in-memory, sehingga tidak menyentuh database `hub_barito`.
+
+Tes konkurensi penomoran surat (AC09) dan peminjaman barang (AC10) memerlukan MySQL sungguhan dan dilewati di SQLite. Jalankan ke database terpisah (isinya dihapus oleh `migrate:fresh`):
+
+```bash
+mysql -uroot -e "CREATE DATABASE IF NOT EXISTS hub_barito_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+DB_CONNECTION=mysql DB_DATABASE=hub_barito_test ./vendor/bin/pest tests/Concurrency
+```
+
+Di PowerShell: `$env:DB_CONNECTION='mysql'; $env:DB_DATABASE='hub_barito_test'; ./vendor/bin/pest tests/Concurrency`.
 
 ## Struktur singkat
 
@@ -176,12 +188,19 @@ app/
       Data/         DTO readonly dari form
       Livewire/     Beranda dan halaman layanan
       Policies/     hak akses administrator dan operator layanan
-    Persuratan/   PersuratanServiceProvider (dibangun di S4–S5)
-    Bmn/          BmnServiceProvider (dibangun di S6–S7)
+    Persuratan/   register nomor surat keluar (S4: data dan penomoran; panel /persuratan di S5)
+      Actions/      IssueLetterNumber, CancelLetterNumber, ImportClassifications
+      Numbering/    LetterNumberFormatter (pola nomor, murni tanpa DB)
+      Models/       surat_* (format, jenis naskah, counter, klasifikasi, register, template)
+      database/     migrasi surat_* dan seeder (format, jenis naskah, klasifikasi dari CSV)
+    Bmn/          barang, lokasi, peminjaman, dan perbaikan (S6: data dan Action; panel /bmn di S7)
+      Actions/      RegisterItem, BorrowItem, ReturnItem, MoveItem, RecordRepair, UpdateRepairStatus
+      Models/       bmn_* (kategori, lokasi, barang, riwayat lokasi, pinjaman, perbaikan)
+      database/     migrasi bmn_* dan seeder kategori
   Shared/
     Actions/      unggah, hapus, dan sajikan berkas; rekap harian dan pembersihan log
-    Console/      hub:rollup-daily, hub:prune-logs, hub:health
-    Contracts/    EventRecorder, QrCodeGenerator, OfficeIpProvider, ClickRecorder, FileStorage, DailyRollup, RetentionTarget
+    Console/      hub:rollup-daily, hub:prune-logs, hub:prune-files, hub:health
+    Contracts/    EventRecorder, QrCodeGenerator, OfficeIpProvider, ClickRecorder, FileStorage, DailyRollup, RetentionTarget, StoredFileReferences, UnitReferences
     Events/       DatabaseEventRecorder, RecordAppEvent, RecordBackupEvent, RecordSystemError, UnitChanged
     Files/        LocalFileStorage, UploadInspector, SvgSanitizer
     Http/         SecurityHeaders, ForceHttps, AssignRequestId, FileDownloadController (/berkas/{uuid})
@@ -191,9 +210,10 @@ app/
     Providers/    SharedServiceProvider, ModuleServiceProvider
 config/modules.php   aktif/nonaktif tiap modul
 tests/Arch           tes batas modul dan larangan global
+tests/Concurrency    tes konkurensi penomoran surat dan peminjaman barang (MySQL, proses paralel)
 ```
 
-Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md).
+Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md). Penomoran surat per jenis naskah dan penguncian counter dijelaskan di [ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md). Kode inventaris, peminjaman, dan perbaikan BMN dijelaskan di [ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md).
 
 Dokumen keamanan dan operasional:
 
@@ -210,6 +230,7 @@ Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan di setiap
 2. **tests** (PHP 8.5 dan 8.3, MySQL 8.4):
    - `migrate:fresh --seed`, rollback, migrasi ulang, seeder ulang;
    - `hub:rollup-daily` dan `hub:prune-logs` dua kali;
-   - Pest dengan batas cakupan 70% pada folder Actions, Infrastructure, dan `app/Shared/Files` (`phpunit.coverage.xml`).
+   - Pest dengan batas cakupan 70% pada folder Actions, Infrastructure, dan `app/Shared/Files` (`phpunit.coverage.xml`);
+   - tes konkurensi penomoran surat dan peminjaman barang ke MySQL (`tests/Concurrency`, `--fail-on-skipped`).
 3. **assets** (Node 22): `npm ci`, `npm audit --audit-level=high`, `npm run build`
 4. **zap** (setelah assets): aplikasi dijalankan dengan `APP_ENV=production` dan SQLite, lalu dipindai OWASP ZAP baseline (`.zap/rules.tsv`). Job gagal bila ada temuan High; laporan diunggah sebagai artefak `zap-baseline`.

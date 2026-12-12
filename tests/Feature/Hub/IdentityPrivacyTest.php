@@ -163,3 +163,16 @@ it('halaman /tentang tidak memuat sumber dari luar', function () {
 
     expect(array_unique(array_filter($matches[2], fn (string $host) => $host !== parse_url((string) config('app.url'), PHP_URL_HOST))))->toBe([]);
 });
+
+it('menampilkan logo instansi sebagai brand panel /admin', function () {
+    $admin = createAdministrator();
+    $this->actingAs($admin)->get('/admin')->assertOk()->assertDontSee('/berkas/', false);
+
+    $logo = app(StoreUploadedFile::class)(UploadedFile::fake()->image('logo.png', 10, 10), FileCategory::IdentityLogo, $admin);
+    app(UpdateGroupSettings::class)($admin, 'identity', identityInput(['logo_file_id' => $logo->id]));
+
+    $this->actingAs($admin)->get('/admin')
+        ->assertOk()
+        ->assertSee('src="'.route('files.show', $logo->id).'"', false)
+        ->assertSee(__('hub.brand'));
+});

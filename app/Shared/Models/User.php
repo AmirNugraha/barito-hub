@@ -48,6 +48,10 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public const ROLE_SERVICE_OPERATOR = 'operator_layanan';
 
+    public const ROLE_LETTER_OPERATOR = 'operator_persuratan';
+
+    public const ROLE_BMN_OPERATOR = 'operator_bmn';
+
     /**
      * Enam role sesuai bagian Pengguna dan peran di dokumen rancangan.
      *
@@ -57,8 +61,8 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'pegawai',
         'pimpinan',
         'operator_layanan',
-        'operator_persuratan',
-        'operator_bmn',
+        self::ROLE_LETTER_OPERATOR,
+        self::ROLE_BMN_OPERATOR,
         self::ROLE_ADMINISTRATOR,
     ];
 
@@ -94,6 +98,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function isServiceOperator(): bool
     {
         return $this->is_active && $this->hasRole(self::ROLE_SERVICE_OPERATOR);
+    }
+
+    public function isLetterOperator(): bool
+    {
+        return $this->is_active && $this->hasRole(self::ROLE_LETTER_OPERATOR);
+    }
+
+    public function isBmnOperator(): bool
+    {
+        return $this->is_active && $this->hasRole(self::ROLE_BMN_OPERATOR);
     }
 
     public function canAccessPanel(Panel $panel): bool

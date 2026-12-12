@@ -3,6 +3,7 @@
 namespace App\Shared\Providers;
 
 use App\Shared\Console\HealthCommand;
+use App\Shared\Console\PruneFilesCommand;
 use App\Shared\Console\PruneLogsCommand;
 use App\Shared\Console\RollupDailyCommand;
 use App\Shared\Contracts\EventRecorder;
@@ -79,7 +80,7 @@ final class SharedServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([RollupDailyCommand::class, PruneLogsCommand::class, HealthCommand::class]);
+        $this->commands([RollupDailyCommand::class, PruneLogsCommand::class, PruneFilesCommand::class, HealthCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             // Detak cron untuk hub:health: bukti schedule:run berjalan tiap menit.
@@ -100,6 +101,9 @@ final class SharedServiceProvider extends ServiceProvider
             // Rekap harian permanen, lalu bersihkan log mentah yang melewati masa simpan (setelah backup).
             $schedule->command(RollupDailyCommand::class)->dailyAt('00:30')->withoutOverlapping();
             $schedule->command(PruneLogsCommand::class)->dailyAt('02:00')->withoutOverlapping();
+
+            // Berkas unggahan yatim (form tidak disimpan) dihapus setelah 24 jam.
+            $schedule->command(PruneFilesCommand::class)->dailyAt('02:15')->withoutOverlapping();
         });
     }
 }

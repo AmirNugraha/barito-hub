@@ -6,6 +6,80 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), da
 
 ## [Unreleased]
 
+### Ditambahkan (S6 BMN: data, peminjaman, dan perbaikan, Tahap 3, v1.2.0)
+
+- **Tabel `bmn_*`** di modul BMN ([ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md)):
+  - `bmn_categories`, `bmn_locations`;
+  - `bmn_items`: seksi penanggung jawab, kode barang + NUP unik berpasangan, kode inventaris `BMN-00042` untuk label QR, foto lewat `stored_files`;
+  - `bmn_location_histories`, `bmn_loans`, `bmn_repairs`.
+
+  Semua migrasi bisa di-rollback. Enum `ItemCondition`, `ItemStatus`, `RepairStatus`.
+- **Action (AC10)**:
+  - `RegisterItem`: kode inventaris dan penempatan pertama di riwayat lokasi;
+  - `BorrowItem`: menolak barang yang dipinjam, diperbaiki, tidak aktif, atau rusak berat;
+  - `ReturnItem`: `returned_at` terisi, kondisi diperbarui, status kembali tersedia;
+  - `MoveItem`: riwayat lokasi otomatis;
+  - `RecordRepair` dan `UpdateRepairStatus`: tahap perbaikan mengatur status barang. Tahap hanya maju; selesai membuat barang tersedia, tidak bisa diperbaiki membuat barang tidak aktif dan rusak berat.
+
+  Hanya Operator BMN aktif (`BmnPolicy`, `User::isBmnOperator()`).
+- **Pengaman pinjaman ganda**: baris barang dikunci `SELECT ... FOR UPDATE`, ditambah kolom generated `open_item_id` berindeks unik. Hasilnya, satu barang paling banyak punya satu pinjaman terbuka dan satu perbaikan terbuka.
+- **Kejadian** `bmn.item.created`, `bmn.loan.created`, `bmn.loan.returned`, `bmn.item.moved`, `bmn.repair.created`, `bmn.repair.updated` di `app_events`, tanpa keperluan pinjam maupun uraian kerusakan.
+- **Kategori berkas** `FileCategory::ItemPhoto` (jpg, webp, png; 2 MB; internal).
+- **Data awal** (idempoten): delapan kategori perangkat elektronik. Lokasi dan barang asli diisi lewat panel atau impor di S7; di environment local ada data berlabel "UJI".
+- **Unit penanggung jawab** barang tidak bisa dihapus (`BmnUnitReferences`, kontrak `UnitReferences`).
+- **Tes**:
+  - `tests/Feature/Bmn`: pendaftaran, pinjam dan kembali, pindah lokasi, perbaikan;
+  - `tests/Arch/BmnTest.php`;
+  - `tests/Concurrency/BorrowConcurrencyTest.php`: tiga peminjaman bersamaan, hanya satu yang berhasil.
+
+  Helper `runWorkers()` dan `prepareConcurrencyDatabase()` kini dipakai bersama tes konkurensi.
+- **CI**: langkah konkurensi berganti nama menjadi **Tes konkurensi (MySQL)**; cakupan juga mengukur `app/Modules/Bmn/Actions`.
+
+### Ditambahkan (S4 Persuratan: data dan penomoran, Tahap 2, v1.1.0)
+
+- **Tabel `surat_*`** di modul Persuratan ([ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md)):
+  - `surat_number_formats`;
+  - `surat_document_types`: jenis naskah, tabel baru;
+  - `surat_counters`: unik per jenis naskah dan tahun;
+  - `surat_classifications`: dengan induk dan tingkat;
+  - `surat_outgoing`: dengan seksi pengusul, jenis naskah, jalur `srikandi`/`non_srikandi`, `srikandi_ref`, status `terpakai`/`batal`, dan alasan batal;
+  - `surat_template_categories`, `surat_templates`, `surat_template_versions`: versi template di tabel sendiri.
+
+  Semua migrasi bisa di-rollback. Hub hanya menerbitkan dan mencatat nomor, tanpa berkas surat.
+- **Penomoran (AC09)**:
+  - `LetterNumberFormatter`: placeholder `{urut}`, `{urut:N}`, `{jenis}`, `{klasifikasi}`, `{unit}`, `{bulan}`, `{bulan_romawi}`, `{tahun}`; `{urut}`, `{jenis}`, dan `{tahun}` wajib;
+  - Action `IssueLetterNumber`: `SELECT ... FOR UPDATE` pada baris counter di dalam transaksi; urutan per jenis naskah, mulai dari 1 tiap tahun; tahun dari tanggal surat, termasuk penomoran susulan tahun lalu; `full_number` unik;
+  - Action `CancelLetterNumber`: alasan wajib 10 sampai 500 karakter, nomor tidak dipakai ulang dan tetap ada di register;
+  - hanya Operator Persuratan aktif (`LetterNumberPolicy`, `User::isLetterOperator()`).
+- **Kejadian** `surat.number.issued` dan `surat.number.cancelled` di `app_events`, tanpa perihal dan tujuan.
+- **Data awal** (idempoten):
+  - format bawaan `{jenis}.{urut}/{klasifikasi}/{unit}/{bulan_romawi}/{tahun}`;
+  - delapan jenis naskah (`S`, `ND`, `ST`, `SK`, `BA`, `SE`, `KET`, `UND`);
+  - klasifikasi arsip dari `docs/data/klasifikasi-arsip.csv`. Berkas ini hanya berisi header sampai diisi staf TU dari Lampiran II Permenhut 4/2026; diimpor lewat Action `ImportClassifications`, dengan induk dan tingkat diturunkan dari kode.
+
+    Kode `UJI` hanya dibuat di environment local.
+- **Kategori berkas** `FileCategory::LetterTemplate` (DOCX, 10 MB, internal) untuk pustaka template di S5.
+- **Kontrak `UnitReferences`** (tag `units.references`): unit yang dirujuk register nomor tidak bisa dihapus, hanya dinonaktifkan.
+- **Tes**:
+  - `tests/Feature/Persuratan`: formatter, penerbitan, pembatalan, impor klasifikasi, seeder;
+  - `tests/Arch/PersuratanTest.php`: tanpa model modul lain, Action final, DTO readonly, formatter tanpa DB;
+  - `tests/Concurrency`: proses PHP paralel ke MySQL sungguhan. Tiga skenario: dua permintaan bersamaan dengan transaksi tertahan 500 ms, 6 × 10 nomor, dan pergantian tahun serentak. Dilewati di SQLite.
+- **CI**: langkah **Tes konkurensi penomoran (MySQL)** dengan `--fail-on-skipped`; cakupan juga mengukur `app/Modules/Persuratan/Actions`.
+
+### Ditambahkan (sisa S3)
+
+- **Logo instansi di panel `/admin`**: logo dari Pengaturan > Identitas tampil sebagai brand panel bersama nama Barito Hub. Tanpa logo, hanya nama yang tampil.
+- **`hub:prune-files`** (02.15) menghapus berkas unggahan yatim yang lebih tua dari 24 jam. Berkas yatim adalah berkas tanpa pemilik yang tidak dirujuk modul, misalnya logo yang diunggah tetapi form Pengaturan tidak disimpan. Kriterianya:
+  - Action `PruneOrphanFiles`;
+  - modul mendaftarkan berkas yang masih dipakai lewat kontrak `StoredFileReferences` (tag `files.references`);
+  - kejadian `file.deleted` dengan `reason: orphan`.
+
+### Diubah (S4)
+
+- `docs/RANCANGAN-TEKNIS.md` v1.5:
+  - model data menyesuaikan hasil S3 (`click_stats_daily.unit_id`, `daily_rollups`, kolom Drive ditunda, pembersihan `app_events` setelah rekap, backup berkas harian 30 hari);
+  - tabel Persuratan menyesuaikan keputusan S4.
+
 ### Ditambahkan (S3 Pengerasan dan backup, Tahap 1)
 
 - **Header keamanan** untuk semua respons (`SecurityHeaders`) ([ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md), AC11):

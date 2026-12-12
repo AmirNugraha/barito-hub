@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Bmn\database\seeders\BmnSeeder;
 use App\Modules\Hub\database\seeders\ServiceSeeder;
+use App\Modules\Persuratan\database\seeders\PersuratanSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -18,5 +20,13 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             ServiceSeeder::class,
         ]);
+
+        if (config('modules.persuratan.enabled') === true) {
+            $this->call(PersuratanSeeder::class);
+        }
+
+        if (config('modules.bmn.enabled') === true) {
+            $this->call(BmnSeeder::class);
+        }
     }
 }

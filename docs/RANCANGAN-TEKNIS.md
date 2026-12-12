@@ -2,7 +2,7 @@
 
 Dec 8, 2026 · @BPDAS BARITO
 
-**Status: Versi 1.4 final untuk review (8 Desember 2026), menambah pemakaian lintas seksi dan tahapan pengembangan v1.0 sampai v1.3. Konsep sistem sudah disetujui pimpinan pada 8 Desember 2026. Rancangan sudah dicocokkan dengan seluruh regulasi SPBE yang berlaku (lihat Matriks kepatuhan SPBE); MVP hanya memakai penyimpanan di Indonesia; fitur yang rumit disimpan sebagai konsep.** Dokumen ini menjadi acuan tunggal untuk implementasi dan untuk menyusun prompt Claude Code di VS Code. Setelah disetujui, setiap perubahan dicatat sebagai revisi (v1.1, v1.2, dan seterusnya) dan keputusan penting ditulis sebagai ADR di `docs/adr`.
+**Status: Versi 1.6 (12 Desember 2026), menambah keputusan S6 BMN; versi 1.5 (11 Desember 2026) menyesuaikan model data dengan hasil S0 sampai S3 dan keputusan S4 Persuratan (lihat Riwayat revisi). Versi 1.4 final untuk review (8 Desember 2026) menambah pemakaian lintas seksi dan tahapan pengembangan v1.0 sampai v1.3. Konsep sistem sudah disetujui pimpinan pada 8 Desember 2026. Rancangan sudah dicocokkan dengan seluruh regulasi SPBE yang berlaku (lihat Matriks kepatuhan SPBE); MVP hanya memakai penyimpanan di Indonesia; fitur yang rumit disimpan sebagai konsep.** Dokumen ini menjadi acuan tunggal untuk implementasi dan untuk menyusun prompt Claude Code di VS Code. Setelah disetujui, setiap perubahan dicatat sebagai revisi (v1.1, v1.2, dan seterusnya) dan keputusan penting ditulis sebagai ADR di `docs/adr`.
 
 ## Ringkasan
 
@@ -354,13 +354,14 @@ Layanan adalah entitas utama: satu layanan (misal Keuangan) memuat satu atau leb
 | `users` | id, name, email (unik), nip, unit\_id (seksi atau subbagian), google\_id, avatar\_url, is\_active, two\_factor\_secret (khusus admin/operator), last\_login\_at | peran via `model_has_roles` |
 | `click_logs` | id, service\_id, application\_id, user\_id (nullable), source (`web`/`wordpress`/`qr`/`direct`), result (`allowed`/`need_login`/`not_registered`/`outside_office`/`role_denied`), ip\_hash, clicked\_at | milik `services` dan `applications` |
 | `login_logs` | id, user\_id (nullable), email\_attempted, success, reason, ip\_hash, created\_at | untuk audit login |
-| `click_stats_daily` | service\_id, application\_id, source, result, date, total | rekap harian |
+| `click_stats_daily` | service\_id, application\_id, unit\_id (seksi pengguna saat direkap; null = tamu), source, result, date, total | rekap harian permanen; statistik per seksi tetap ada setelah `click_logs` dibersihkan |
 | `health_checks` | id, application\_id, status\_code, response\_ms, is\_up, checked\_at | simpan 30 hari |
 | `announcements` | id, service\_id (nullable = umum), title, body, level, starts\_at, ends\_at, is\_active | opsional milik `services` |
 | `settings` | group, name, payload | dikelola spatie/laravel-settings: `office_networks` (daftar CIDR manual), office\_ddns\_host (nama host DDNS router kantor), office\_ip\_cache (IP hasil DDNS terakhir), `default_requires_login`, `default_network_scope`, `session_lifetime`, `click_log_retention_months`, identitas instansi |
-| stored\_files | id (UUID), category, disk (local/google), remote\_id (ID berkas Drive), path, original\_name, mime, size, sha256, classification (umum/internal/terbatas), status (pending/uploaded/failed), attempts, owner\_id, fileable\_type, fileable\_id, timestamps, soft delete | polimorfik ke layanan, template, surat, barang |
-| app\_events | id, occurred\_at, event\_type, module, outcome (success/denied/failed), actor\_id (nullable), actor\_role, subject\_type, subject\_id, ip\_hash, request\_id, metadata (JSON tanpa rahasia); hanya tambah, tidak pernah diubah | indeks (event\_type, occurred\_at) dan (actor\_id, occurred\_at); simpan 12 bulan |
+| stored\_files | id (UUID), category, classification (umum/internal/terbatas), disk, path, original\_name, mime, extension, size, sha256, owner\_id, fileable\_type, fileable\_id, timestamps, soft delete. Kolom Google Drive (remote\_id, status, attempts) ditunda ke Tahap 5 (ADR 0004) | polimorfik ke layanan, template surat, barang; berkas tanpa pemilik yang tidak dirujuk modul dihapus `hub:prune-files` setelah 24 jam |
+| app\_events | id, occurred\_at, event\_type, module, outcome (success/denied/failed), actor\_id (nullable), actor\_role, subject\_type, subject\_id, ip\_hash, request\_id, metadata (JSON tanpa rahasia); hanya tambah, tidak pernah diubah | indeks (event\_type, occurred\_at) dan (actor\_id, occurred\_at); simpan 12 bulan (Pengaturan > Data), lalu dihapus `hub:prune-logs` hanya setelah harinya direkap ke event\_stats\_daily |
 | event\_stats\_daily | date, event\_type, module, outcome, total, unique\_actors | rekap harian permanen, bahan analisis |
+| daily\_rollups | name (`click_logs`/`app_events`), date, rows, completed\_at; unik (name, date) | buku rekap: log mentah sebuah hari hanya dihapus bila harinya tercatat di sini |
 | insights | id, source (rule/ai), rule\_key, severity (info/rendah/sedang/tinggi), title, evidence (JSON), status (baru/dilihat/selesai/diabaikan), assigned\_to, ai\_explanation, detected\_at, resolved\_at | hasil pengecekan cerdas |
 | ai\_requests | id, purpose (ringkasan/jelaskan/tanya/anomali), provider, model, requested\_by, input\_tokens, output\_tokens, est\_cost, status, created\_at | audit dan kendali biaya AI |
 | units (unit kerja) | id, code (dipakai di nomor surat), name, type (pimpinan/subbagian/seksi/kelompok fungsional), head\_user\_id, sees\_all\_units (untuk pimpinan balai), is\_active, sort\_order | punya banyak users, services, bmn\_items, surat\_outgoing; diisi administrator sesuai SOTK balai |
@@ -448,24 +449,38 @@ Fitur:
 
 Peran: Operator BMN (kelola semua data), Pegawai (lihat barang dan riwayat pinjamannya sendiri).
 
+Catatan v1.6 (ADR 0006):
+
+- `bmn_items` mendapat `inventory_code` (`BMN-00042`, unik) untuk label QR `/bmn/barang/{kode}`; `asset_code` dan `nup` diisi berpasangan dan unik.
+- `photo_path` diganti `photo_file_id` (UUID `stored_files`, kategori `item_photo`).
+- `bmn_location_histories` juga mencatat penempatan pertama (from kosong) beserta catatan.
+- `bmn_loans` mendapat `returned_handled_by`; `bmn_repairs` mendapat `reported_by`.
+- Kolom generated `open_item_id` berindeks unik menjamin paling banyak satu pinjaman terbuka dan satu perbaikan terbuka per barang.
+- Barang bisa dipinjam hanya bila berstatus tersedia dan tidak rusak berat.
+- Tahap perbaikan mengatur status barang: dilaporkan atau dikerjakan berarti diperbaiki; selesai berarti tersedia; tidak bisa diperbaiki berarti tidak aktif dan rusak berat.
+
 ### Modul Persuratan (template dan nomor surat keluar)
 
 Tujuan: satu tempat untuk mengambil template surat dan mencatat nomor surat keluar tanpa nomor ganda.
 
 | Tabel | Kolom utama |
 | --- | --- |
-| `surat_template_categories` | id, name (nota dinas, surat undangan, surat tugas, surat keterangan, dan seterusnya) |
-| `surat_templates` | id, category\_id, title, description, file\_path (DOCX), version, is\_active, updated\_by, timestamps |
-| `surat_classifications` | id, code (kode klasifikasi arsip sesuai Lampiran II Permenhut 4/2026, misal KEU.01.03), name, parent\_id, level |
-| `surat_number_formats` | id, name, pattern (misal `{urut}/{klasifikasi}/{unit}/{bulan_romawi}/{tahun}`), reset\_period (`tahunan`), is\_default |
-| `surat_counters` | format\_id, year, last\_number |
-| `surat_outgoing` | id, full\_number (unik), sequence, year, classification\_id, letter\_date, subject, recipient, signatory, operator\_id, unit\_id (seksi pengusul), document\_type (jenis naskah: surat dinas, nota dinas, surat tugas, SK, berita acara, dan seterusnya), channel (srikandi/non\_srikandi), srikandi\_ref (opsional), status (`terpakai`/`batal`), cancel\_reason, timestamps |
+| `surat_template_categories` | id, name (unik; nota dinas, surat undangan, surat tugas, surat keterangan, dan seterusnya), sort\_order |
+| `surat_templates` | id, category\_id, title, description, is\_active, current\_version\_id (versi yang tampil ke pegawai), timestamps, soft delete |
+| `surat_template_versions` | id, template\_id, version, file\_id (UUID `stored_files`, DOCX), notes, uploaded\_by, created\_at; unik (template\_id, version) |
+| `surat_classifications` | id, code (unik; kode klasifikasi arsip Lampiran II Permenhut 4/2026, misal KEU.01.03), name, parent\_id, level, is\_active; diimpor dari CSV yang diisi staf TU |
+| `surat_number_formats` | id, name, pattern (bawaan `{jenis}.{urut}/{klasifikasi}/{unit}/{bulan_romawi}/{tahun}`; `{urut}`, `{jenis}`, `{tahun}` wajib), reset\_period (`yearly`), is\_default, is\_active |
+| `surat_document_types` | id, code (unik, dipakai `{jenis}`: S, ND, ST, SK, BA, SE, KET, UND), name, format\_id, is\_active, sort\_order |
+| `surat_counters` | document\_type\_id, year, last\_number; unik (document\_type\_id, year): urutan nomor terpisah per jenis naskah dan dimulai dari 1 tiap tahun |
+| `surat_outgoing` | id, full\_number (unik), sequence, year (tahun tanggal surat), document\_type\_id, format\_id, classification\_id, unit\_id (seksi pengusul), operator\_id, letter\_date, subject, recipient, signatory, channel (srikandi/non\_srikandi), srikandi\_ref (opsional), status (`terpakai`/`batal`), cancel\_reason, cancelled\_by, cancelled\_at, timestamps; unik (document\_type\_id, year, sequence) |
+
+Catatan v1.5 (ADR 0005): urutan nomor terpisah per jenis naskah dan direset tiap tahun, sehingga counter dikunci per (jenis naskah, tahun) dan `{jenis}` wajib ada di pola nomor. Tahun nomor mengikuti tanggal surat; penomoran susulan tahun sebelumnya melanjutkan urutan tahun itu. Unit yang dirujuk register tidak bisa dihapus, hanya dinonaktifkan.
 
 Fitur:
 
 - Pustaka template: kategori, pencarian, unduh DOCX, versi; hanya versi aktif yang tampil ke pegawai
 - Ambil nomor surat keluar: operator mengisi tanggal, perihal, tujuan, klasifikasi, penandatangan; sistem membuat nomor berikutnya sesuai format
-- Nomor dibuat di dalam transaksi database dengan penguncian baris (`SELECT ... FOR UPDATE` pada `surat_counters`), sehingga dua operator yang menekan bersamaan tidak mendapat nomor yang sama
+- Nomor dibuat di dalam transaksi database dengan penguncian baris (`SELECT ... FOR UPDATE` pada `surat_counters`), sehingga dua operator yang menekan bersamaan tidak mendapat nomor yang sama; dibuktikan tes konkurensi dengan MySQL dan proses paralel (`tests/Concurrency`)
 - Nomor yang dibatalkan tidak dipakai ulang; ditandai `batal` beserta alasannya
 - Hub tidak menyimpan berkas surat: berkas surat keluar dikelola di SRIKANDI. Setiap nomor diberi jenis naskah dan tanda jalur (lewat SRIKANDI atau tidak), dengan kolom nomor referensi SRIKANDI yang boleh diisi untuk penelusuran
 - Daftar nomor surat keluar dengan filter tanggal, klasifikasi, operator; ekspor Excel
@@ -538,7 +553,7 @@ Pola ini memenuhi aturan 3-2-1: tiga salinan (hosting atau Drive, NAS, disk ekst
 
 Semua yang terjadi di hub dicatat, lalu dianalisis dalam tiga lapis. Lapis 1 dan 2 berjalan sepenuhnya di hosting sendiri; lapis 3 memakai API AI dan bisa dimatikan. Untuk MVP hanya lapis 1 yang dibangun; lapis 2 dan 3 disimpan sebagai konsep dan dijadwalkan setelah modul Persuratan dan BMN stabil.
 
-**Lapis 1: catat semua kejadian (MVP).** Setiap kejadian ditulis ke tabel app\_events lewat satu EventRecorder yang dipanggil listener event domain. Tabel ini hanya bisa ditambah, tidak diubah. Contoh jenis kejadian: auth.login.success, auth.login.failed, access.allowed, access.denied, service.updated, settings.changed, role.changed, file.uploaded, file.downloaded, surat.number.issued, surat.number.cancelled, bmn.loan.created, bmn.loan.returned, bmn.repair.created, system.error, system.app\_down, backup.failed, ai.request. Perubahan isi data (nilai lama dan baru) tetap dicatat spatie/laravel-activitylog. Data mentah disimpan 12 bulan, rekap harian di event\_stats\_daily disimpan permanen.
+**Lapis 1: catat semua kejadian (MVP).** Setiap kejadian ditulis ke tabel app\_events lewat satu EventRecorder yang dipanggil listener event domain. Tabel ini hanya bisa ditambah, tidak diubah. Contoh jenis kejadian: auth.login.success, auth.login.failed, access.allowed, access.denied, service.updated, settings.changed, role.changed, file.uploaded, file.downloaded, surat.number.issued, surat.number.cancelled, bmn.loan.created, bmn.loan.returned, bmn.repair.created, system.error, system.app\_down, backup.failed, ai.request. Perubahan isi data (nilai lama dan baru) tetap dicatat spatie/laravel-activitylog. Data mentah disimpan 12 bulan (bisa diatur di Pengaturan > Data), lalu dihapus `hub:prune-logs` hanya setelah harinya direkap; rekap harian di event\_stats\_daily disimpan permanen. Itulah satu-satunya penghapusan baris app\_events, dan aplikasi tidak pernah mengubahnya.
 
 **Lapis 2: pengecekan cerdas berbasis aturan (lokal, tanpa AI).** Scheduler menjalankan setiap aturan tiap 5 menit. Setiap aturan adalah kelas yang menerapkan interface InsightRule, sehingga aturan baru cukup ditambah tanpa mengubah kode lama. Hasilnya disimpan di tabel insights dan tampil di halaman Pemantauan di /admin yang diperbarui dengan polling tiap 30 detik. Temuan tingkat tinggi dikirim lewat email (Telegram opsional). Ambang batas bisa diubah di Pengaturan.
 
@@ -712,7 +727,7 @@ Pemeliharaan rutin butuh sekitar 2 jam per bulan dari pengelola TI, ditambah pem
 | Kegiatan | Frekuensi | Penanggung jawab | Alat |
 | --- | --- | --- | --- |
 | Backup database | Harian 01.00 WITA, simpan 30 hari | Otomatis | spatie/laravel-backup membuat arsip terenkripsi di hosting (simpan 30 hari), ditambah backup bawaan Rumahweb; staf IT mengunduh salinan mingguan sampai backup ke NAS diotomasi setelah rilis |
-| Backup file unggahan | Mingguan, simpan 8 minggu | Otomatis | Sama |
+| Backup file unggahan | Harian 01.00 WITA bersama database, simpan 30 hari | Otomatis | Satu arsip terenkripsi berisi database dan `storage/app/private` (ADR 0004); jumlah berkas unggahan kecil sehingga tidak perlu jadwal mingguan terpisah |
 | Uji pemulihan backup | Per 3 bulan | Pengelola TI | Pulihkan ke Laragon lokal |
 | Monitoring hub sendiri | Setiap 1 menit | Otomatis | Uptime Kuma atau UptimeRobot, notifikasi ke Telegram/email |
 | Pemantauan error | Harian | Pengelola TI | Log Laravel (`storage/logs`), opsional Sentry |
@@ -907,6 +922,14 @@ Dengan matriks ini, tidak ada kewajiban SPBE yang belum punya pemenuhan. Sisanya
 | Tabel app\_events membesar dan memperlambat hosting | Rendah | Indeks yang tepat, rekap harian, pembersihan data mentah setelah 12 bulan |
 | NAS kantor diserang bila dibuka ke internet | Rendah | NAS hanya menarik data (rsync keluar dan Cloud Sync), tanpa port forwarding atau QuickConnect; kunci SSH khusus; DSM dan paket diperbarui rutin |
 
+## Riwayat revisi
+
+| Versi | Tanggal | Perubahan |
+| --- | --- | --- |
+| 1.4 | 8 Desember 2026 | Versi final untuk review: pemakaian lintas seksi, tahapan pengembangan v1.0 sampai v1.3 |
+| 1.5 | 11 Desember 2026 | Menyesuaikan Model data dengan hasil S0 sampai S3 dan keputusan S4 Persuratan: `click_stats_daily.unit_id` untuk statistik per seksi, tabel `daily_rollups`, kolom Google Drive di `stored_files` ditunda ke Tahap 5, baris `app_events` hanya dihapus `hub:prune-logs` setelah harinya direkap (ADR 0004), backup berkas harian bersama database dan disimpan 30 hari, berkas yatim dibersihkan setelah 24 jam. Persuratan: tabel jenis naskah, urutan nomor per jenis naskah dan tahun tanggal surat, `{jenis}` wajib di pola nomor, versi template di tabel sendiri (ADR 0005) |
+| 1.6 | 12 Desember 2026 | S6 BMN: kode inventaris untuk label QR, foto lewat `stored_files`, satu pinjaman dan satu perbaikan terbuka per barang (kolom generated berindeks unik), barang rusak berat tidak bisa dipinjam, pemetaan tahap perbaikan ke status barang (ADR 0006) |
+
 ## Pertanyaan terbuka
 
 - [ ] Apakah koneksi internet kantor memakai CGNAT, dan apakah router kantor mendukung DDNS (misal MikroTik IP Cloud)?
@@ -916,6 +939,7 @@ Dengan matriks ini, tidak ada kewajiban SPBE yang belum punya pemenuhan. Sisanya
 - [ ] Format nomor surat keluar yang berlaku (urutan bagian, kode unit, reset tahunan) dan daftar kode klasifikasi arsip yang dipakai.
 - [ ] Kategori awal barang BMN, daftar lokasi (gedung dan ruang), dan apakah ada data barang yang perlu diimpor dari Excel.
 - [ ] Daftar template surat awal beserta versi terbarunya.
+- [ ] Kode jenis naskah final (bawaan S, ND, ST, SK, BA, SE, KET, UND) dan isi `docs/data/klasifikasi-arsip.csv` dari Lampiran II Permenhut 4/2026 (staf TU).
 - [ ] Format volume NAS Synology (Btrfs atau ext4), dicek di DSM: Storage Manager, lalu pilih volume. Menentukan cara penyimpanan versi backup.
 - [ ] Keputusan pimpinan tentang kategori berkas yang boleh disimpan di Google Drive (terutama arsip surat keluar).
 - [ ] Penyedia AI yang dipilih (Claude atau Gemini) dan batas biaya API per bulan.

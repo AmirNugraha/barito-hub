@@ -2,15 +2,21 @@
 
 namespace App\Modules\Bmn;
 
+use App\Modules\Bmn\Support\BmnUnitReferences;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * Modul BMN (perangkat elektronik: lokasi, peminjaman, perbaikan).
- * Dibangun di S6 dan S7; tabel memakai prefiks bmn_.
+ * S6: data, peminjaman, pemindahan, dan perbaikan; panel /bmn menyusul di S7.
+ * Tabel memakai prefiks bmn_.
  */
 final class BmnServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // Seksi penanggung jawab barang tidak boleh dihapus (UnitPolicy).
+        $this->app->tag([BmnUnitReferences::class], 'units.references');
+    }
 
     public function boot(): void
     {

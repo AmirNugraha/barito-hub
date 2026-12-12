@@ -14,12 +14,18 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <!-- MySQL saja; dilewati otomatis di SQLite. -->
+        <testsuite name="Concurrency">
+            <directory>tests/Concurrency</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <!-- DoD: cakupan minimal 70% hanya diukur pada Actions dan Infrastructure. Tambahkan folder modul baru di sini. -->
             <directory>app/Modules/Hub/Actions</directory>
             <directory>app/Modules/Hub/Infrastructure</directory>
+            <directory>app/Modules/Bmn/Actions</directory>
+            <directory>app/Modules/Persuratan/Actions</directory>
             <directory>app/Shared/Actions</directory>
             <directory>app/Shared/Files</directory>
         </include>

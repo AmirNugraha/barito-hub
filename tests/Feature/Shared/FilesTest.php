@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Hub\Settings\IdentitySettings;
 use App\Shared\Actions\Files\DeleteStoredFile;
 use App\Shared\Actions\Files\StoreUploadedFile;
 use App\Shared\Enums\FileCategory;
@@ -7,6 +8,7 @@ use App\Shared\Enums\FileClassification;
 use App\Shared\Models\AppEvent;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -160,4 +162,37 @@ it('hanya kontrak FileStorage yang memakai disk berkas secara langsung', functio
         'Shared/Console/HealthCommand.php',
         'Shared/Files/LocalFileStorage.php',
     ]);
+});
+
+it('hub:prune-files menghapus berkas yatim > 24 jam, tetapi menyimpan yang baru, dirujuk, atau terikat', function () {
+    $this->travelTo(now()->subHours(25));
+    $orphan = storeFile(UploadedFile::fake()->image('batal.png', 10, 10));
+    $logo = storeFile(UploadedFile::fake()->image('logo.png', 10, 10));
+    $attached = storeFile(UploadedFile::fake()->image('lampiran.png', 10, 10));
+    $attached->forceFill(['fileable_type' => 'contoh', 'fileable_id' => 1])->save();
+    $this->travelBack();
+
+    $fresh = storeFile(UploadedFile::fake()->image('baru.png', 10, 10));
+    $identity = app(IdentitySettings::class);
+    $identity->logo_file_id = $logo->id;
+    $identity->save();
+
+    $this->artisan('hub:prune-files')->expectsOutput(__('files.pruned', ['count' => 1]))->assertSuccessful();
+
+    Storage::disk('local')->assertMissing($orphan->path);
+    expect(StoredFile::withTrashed()->find($orphan->id)?->trashed())->toBeTrue()
+        ->and(StoredFile::query()->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$logo->id, $attached->id, $fresh->id])->sort()->values()->all())
+        ->and(AppEvent::query()->where('event_type', 'file.deleted')->sole()->metadata)
+        ->toBe(['category' => 'identity_logo', 'reason' => 'orphan']);
+
+    // Dijalankan ulang tidak menghapus apa pun lagi.
+    $this->artisan('hub:prune-files')->expectsOutput(__('files.pruned', ['count' => 0]))->assertSuccessful();
+});
+
+it('menjadwalkan hub:prune-files pukul 02.15', function () {
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($event) => str_contains((string) $event->command, 'hub:prune-files'));
+
+    expect($event?->expression)->toBe('15 2 * * *');
 });

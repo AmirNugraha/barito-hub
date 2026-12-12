@@ -4,6 +4,8 @@ namespace App\Modules\Hub\Filament;
 
 use App\Modules\Hub\Filament\Support\InitialsAvatarProvider;
 use App\Modules\Hub\Http\Middleware\ApplyLoginSettings;
+use App\Modules\Hub\Settings\IdentitySettings;
+use App\Modules\Hub\Support\InstitutionIdentity;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -13,11 +15,13 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -41,6 +45,14 @@ final class AdminPanelProvider extends PanelProvider
                 isRequired: true,
             )
             ->brandName(fn (): string => __('hub.brand'))
+            // Logo instansi dari Pengaturan > Identitas; tanpa logo, hanya nama yang tampil.
+            ->brandLogo(function (): ?Htmlable {
+                $logoUrl = InstitutionIdentity::fromSettings(app(IdentitySettings::class))->logoUrl;
+
+                return $logoUrl === null ? null : new HtmlString(
+                    view('hub::filament.brand', ['logoUrl' => $logoUrl, 'name' => __('hub.brand')])->render(),
+                );
+            })
             // Font dan avatar lokal: panel tidak memanggil layanan luar (UU PDP, CSP).
             ->font('Inter Variable', url: fn (): string => asset('fonts/filament/filament/inter/index.css'), provider: LocalFontProvider::class)
             ->defaultAvatarProvider(InitialsAvatarProvider::class)

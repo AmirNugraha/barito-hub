@@ -27,6 +27,7 @@ use App\Modules\Hub\Retention\ClickLogRetention;
 use App\Modules\Hub\Retention\LoginLogRetention;
 use App\Modules\Hub\Settings\DataSettings;
 use App\Modules\Hub\Settings\IdentitySettings;
+use App\Modules\Hub\Support\IdentityFileReferences;
 use App\Modules\Hub\Support\InstitutionIdentity;
 use App\Shared\Contracts\ClickRecorder;
 use App\Shared\Contracts\QrCodeGenerator;
@@ -76,6 +77,9 @@ final class HubServiceProvider extends ServiceProvider
             $app->make(DataSettings::class)->event_retention_months,
         ));
         $this->app->tag([ClickLogRetention::class, LoginLogRetention::class, AppEventRetention::class], 'retention.targets');
+
+        // Berkas yang dirujuk lewat Pengaturan, bukan relasi fileable; dilindungi dari hub:prune-files.
+        $this->app->tag([IdentityFileReferences::class], 'files.references');
 
         $this->app->tag([ManualOfficeIpProvider::class, DdnsOfficeIpProvider::class], 'hub.office_ip_providers');
         $this->app->bind(OfficeNetworkRule::class, fn (Application $app): OfficeNetworkRule => new OfficeNetworkRule(
