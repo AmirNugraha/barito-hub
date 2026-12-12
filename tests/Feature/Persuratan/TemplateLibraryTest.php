@@ -11,6 +11,7 @@ use App\Modules\Persuratan\Models\TemplateVersion;
 use App\Shared\Enums\FileCategory;
 use App\Shared\Models\AppEvent;
 use App\Shared\Models\User;
+use App\Shared\Support\PublicId;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
@@ -115,7 +116,7 @@ it('mengizinkan pegawai mengunduh versi aktif dan mencatatnya', function () {
     $template = createTemplate($operator, [], fakeDocx('surat.docx', 'Versi satu'));
     $employee = createUserWithRole('pegawai');
 
-    $response = $this->actingAs($employee)->get(route('persuratan.templates.download', $template->id));
+    $response = $this->actingAs($employee)->get(signedRoute('persuratan.templates.download', ['template' => $template->public_id]));
 
     $response->assertOk()->assertHeader('Cache-Control');
     expect($response->streamedContent())->toBe(Storage::disk('local')->get(templateVersion($template, 1)->file->path));
@@ -134,10 +135,10 @@ it('menolak pegawai mengunduh versi lama atau template nonaktif', function () {
 
     $this->actingAs(createUserWithRole('pegawai'));
 
-    $this->get(route('persuratan.template-versions.download', templateVersion($template, 1)->id))->assertForbidden();
-    $this->get(route('persuratan.template-versions.download', templateVersion($template, 2)->id))->assertOk();
-    $this->get(route('persuratan.templates.download', $inactive->id))->assertForbidden();
-    $this->get(route('persuratan.templates.download', 999999))->assertNotFound();
+    $this->get(signedRoute('persuratan.template-versions.download', ['version' => templateVersion($template, 1)->public_id]))->assertForbidden();
+    $this->get(signedRoute('persuratan.template-versions.download', ['version' => templateVersion($template, 2)->public_id]))->assertOk();
+    $this->get(signedRoute('persuratan.templates.download', ['template' => $inactive->public_id]))->assertForbidden();
+    $this->get(signedRoute('persuratan.templates.download', ['template' => PublicId::generate()]))->assertNotFound();
 });
 
 it('mengizinkan operator dengan TOTP mengunduh versi lama, tetapi tidak tanpa TOTP', function () {
@@ -146,10 +147,10 @@ it('mengizinkan operator dengan TOTP mengunduh versi lama, tetapi tidak tanpa TO
     app(UploadTemplateVersion::class)($operator, $template, fakeDocx('v2.docx'));
     $old = templateVersion($template, 1);
 
-    $this->actingAs($operator)->get(route('persuratan.template-versions.download', $old->id))->assertOk();
+    $this->actingAs($operator)->get(signedRoute('persuratan.template-versions.download', ['version' => $old->public_id]))->assertOk();
 
     $withoutTotp = User::factory()->withRole(User::ROLE_LETTER_OPERATOR)->create();
-    $this->actingAs($withoutTotp)->get(route('persuratan.template-versions.download', $old->id))->assertForbidden();
+    $this->actingAs($withoutTotp)->get(signedRoute('persuratan.template-versions.download', ['version' => $old->public_id]))->assertForbidden();
 });
 
 it('tidak menyajikan berkas template lewat rute berkas umum', function () {
@@ -157,12 +158,12 @@ it('tidak menyajikan berkas template lewat rute berkas umum', function () {
     $template = createTemplate($operator);
     $file = templateVersion($template, 1)->file;
 
-    $this->actingAs($operator)->get(route('files.show', $file->id))->assertForbidden();
-    $this->actingAs(createAdministrator())->get(route('files.show', $file->id))->assertForbidden();
+    $this->actingAs($operator)->get(signedRoute('files.show', ['file' => $file->id]))->assertForbidden();
+    $this->actingAs(createAdministrator())->get(signedRoute('files.show', ['file' => $file->id]))->assertForbidden();
 });
 
 it('mewajibkan login untuk unduh template', function () {
     $template = createTemplate(createLetterOperator());
 
-    $this->get(route('persuratan.templates.download', $template->id))->assertRedirect('/masuk');
+    $this->get(signedRoute('persuratan.templates.download', ['template' => $template->public_id]))->assertRedirect('/masuk');
 });

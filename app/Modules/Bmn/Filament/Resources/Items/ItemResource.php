@@ -16,6 +16,7 @@ use App\Modules\Bmn\Models\Item;
 use App\Modules\Bmn\Models\Location;
 use App\Shared\Enums\FileCategory;
 use App\Shared\Models\Unit;
+use App\Shared\Support\SignedLink;
 use BackedEnum;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
@@ -47,6 +48,9 @@ use UnitEnum;
 class ItemResource extends Resource
 {
     protected static ?string $model = Item::class;
+
+    // URL panel memakai ULID, bukan ID angka yang bisa ditebak berurutan (ADR 0011).
+    protected static ?string $recordRouteKeyName = 'public_id';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
@@ -143,7 +147,7 @@ class ItemResource extends Resource
                 TextEntry::make('notes')->label(__('bmn.attributes.notes'))->placeholder('-')->columnSpan(2),
                 ImageEntry::make('photo_file_id')
                     ->label(__('bmn.attributes.photo'))
-                    ->state(fn (Item $record): ?string => $record->photo_file_id !== null ? route('files.show', $record->photo_file_id) : null)
+                    ->state(fn (Item $record): ?string => $record->photo_file_id !== null ? SignedLink::route('files.show', ['file' => $record->photo_file_id]) : null)
                     ->imageHeight(160)
                     ->placeholder(__('bmn.items.no_photo'))
                     ->columnSpanFull(),
@@ -220,7 +224,7 @@ class ItemResource extends Resource
                     ->visible(fn (): bool => Gate::allows('printLabels', Item::class))
                     ->deselectRecordsAfterCompletion()
                     ->action(fn (Collection $records, $livewire) => $livewire->redirect(
-                        route('bmn.labels.print', ['items' => $records->modelKeys() === [] ? '' : implode(',', $records->modelKeys())]),
+                        route('bmn.labels.print', ['items' => $records->pluck('public_id')->implode(',')]),
                     )),
             ]);
     }

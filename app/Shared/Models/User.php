@@ -3,6 +3,7 @@
 namespace App\Shared\Models;
 
 use App\Shared\Events\TwoFactorChanged;
+use App\Shared\Models\Concerns\HasPublicId;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
@@ -42,7 +43,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, LogsActivity, Notifiable;
+    use HasFactory, HasPublicId, HasRoles, LogsActivity, Notifiable;
 
     public const ROLE_ADMINISTRATOR = 'administrator';
 

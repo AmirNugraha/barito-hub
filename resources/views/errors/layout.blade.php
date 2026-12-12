@@ -18,8 +18,8 @@
     <body>
         <main role="main">
             <div class="code">{{ $code }}</div>
-            <h1>{{ __('errors.'.$code.'.title') }}</h1>
-            <p>{{ __('errors.'.$code.'.body') }}</p>
+            <h1>{{ __('errors.'.($messageKey ?? $code).'.title') }}</h1>
+            <p>{{ __('errors.'.($messageKey ?? $code).'.body') }}</p>
             <p><a href="{{ url('/') }}">{{ __('errors.home') }}</a></p>
         </main>
     </body>

@@ -5,6 +5,7 @@ namespace App\Modules\Hub\Models;
 use App\Modules\Hub\Data\AccessRules;
 use App\Modules\Hub\Enums\NetworkScope;
 use App\Modules\Hub\Policies\ServicePolicy;
+use App\Shared\Models\Concerns\HasPublicId;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
 use Database\Factories\ServiceFactory;
@@ -54,7 +55,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 class Service extends Model
 {
     /** @use HasFactory<ServiceFactory> */
-    use HasFactory, LogsActivity, SoftDeletes;
+    use HasFactory, HasPublicId, LogsActivity, SoftDeletes;
 
     /**
      * @return array<string, string>

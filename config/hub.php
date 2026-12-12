@@ -51,4 +51,19 @@ return [
         'retention_days' => 30,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Masuk dengan akun uji (ADR 0012)
+    |--------------------------------------------------------------------------
+    |
+    | /masuk/uji untuk menguji semua peran tanpa akun Google. Hanya berlaku bila
+    | APP_ENV local atau testing; di produksi rutenya tidak didaftarkan sama
+    | sekali walaupun nilai ini diisi true.
+    |
+    */
+
+    'local_login' => [
+        'enabled' => (bool) env('HUB_LOCAL_LOGIN', false),
+    ],
+
 ];

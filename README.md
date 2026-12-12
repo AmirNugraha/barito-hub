@@ -99,6 +99,29 @@ php artisan hub:emergency-admin admin.darurat@contoh.go.id
 
 Perintah ini membuat atau mereset akun, memberi peran administrator, dan menampilkan sandi acak 20 karakter **sekali**. Simpan di brankas sandi. Mengganti akun darurat ke email lain butuh `--replace`. Akun darurat tetap wajib TOTP.
 
+### Menguji semua peran di lokal (akun uji)
+
+Login pegawai memakai Google, jadi untuk menguji tiap peran di Laragon tersedia akun uji fiktif ([ADR 0012](docs/adr/0012-akun-uji-per-peran-khusus-lokal.md)). Fitur ini hanya ada bila `APP_ENV=local` dan tidak pernah aktif di produksi.
+
+1. Di `.env` lokal isi `HUB_LOCAL_LOGIN=true`, lalu `php artisan config:clear`.
+2. Buat akun uji (aman diulang): `php artisan db:seed --class=DemoUserSeeder`.
+3. Buka `http://barito-hub.test/masuk/uji` (atau tombol **Masuk dengan akun uji** di halaman Masuk), lalu tekan **Masuk** pada akun yang ingin diuji.
+4. Peran yang wajib TOTP diarahkan ke halaman verifikasi: salin kode di kolom **Kode TOTP** pada `/masuk/uji`. Kode berganti tiap 30 detik dan sekali pakai; bila ditolak, muat ulang `/masuk/uji`.
+5. Untuk berganti peran, buka lagi `/masuk/uji` dan pilih akun lain; sesi lama diakhiri otomatis.
+
+| Akun uji | Peran | Yang bisa diuji |
+| --- | --- | --- |
+| `administrator@uji.barito-hub.test` | Administrator | Semua menu `/admin`, Usulan layanan, sakelar Cek status, Pengaturan, Log audit |
+| `operator.layanan@uji.barito-hub.test` | Operator layanan (Keuangan) | Hanya layanan Keuangan di `/admin`; tidak bisa mengubah aturan akses |
+| `operator.persuratan@uji.barito-hub.test` | Operator Persuratan | Panel `/persuratan`: ambil/batalkan nomor, template, register, ekspor |
+| `operator.bmn@uji.barito-hub.test` | Operator BMN | Panel `/bmn`: barang, pinjam, perbaikan, label QR, laporan, impor |
+| `pimpinan.balai@uji.barito-hub.test` | Pimpinan (PIMP) | Dashboard pimpinan dan laporan bulanan semua seksi |
+| `kepala.seksi@uji.barito-hub.test` | Pimpinan (RHL) | Dashboard dan laporan hanya Seksi RHL |
+| `pegawai@uji.barito-hub.test` | Pegawai (PK) | Katalog, favorit, usulan layanan, `/go`, pustaka template, barang dan pinjaman sendiri |
+| `nonaktif@uji.barito-hub.test` | Pegawai nonaktif | Login harus ditolak |
+
+Jangan menyalakan `HUB_LOCAL_LOGIN` di server yang bisa diakses orang lain, karena halaman ini menampilkan kode TOTP akun uji.
+
 ### Backup lokal (opsional)
 
 Isi di `.env`:
@@ -230,7 +253,7 @@ tests/Arch           tes batas modul dan larangan global
 tests/Concurrency    tes konkurensi penomoran surat dan peminjaman barang (MySQL, proses paralel)
 ```
 
-Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md). Penomoran surat per jenis naskah dan penguncian counter dijelaskan di [ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md). Kode inventaris, peminjaman, dan perbaikan BMN dijelaskan di [ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md). Cakupan unit pimpinan, dashboard pimpinan, dan laporan bulanan dijelaskan di [ADR 0007](docs/adr/0007-dashboard-pimpinan-dan-laporan-bulanan.md). Panel modul, TOTP khusus staf, unduh template, dan ekspor register dijelaskan di [ADR 0008](docs/adr/0008-panel-persuratan-template-dan-ekspor.md). Panel BMN, label QR, impor data awal, dan laporan BMN dijelaskan di [ADR 0009](docs/adr/0009-panel-bmn-label-qr-impor-dan-laporan.md).
+Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md). Penomoran surat per jenis naskah dan penguncian counter dijelaskan di [ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md). Kode inventaris, peminjaman, dan perbaikan BMN dijelaskan di [ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md). Cakupan unit pimpinan, dashboard pimpinan, dan laporan bulanan dijelaskan di [ADR 0007](docs/adr/0007-dashboard-pimpinan-dan-laporan-bulanan.md). Panel modul, TOTP khusus staf, unduh template, dan ekspor register dijelaskan di [ADR 0008](docs/adr/0008-panel-persuratan-template-dan-ekspor.md). Panel BMN, label QR, impor data awal, dan laporan BMN dijelaskan di [ADR 0009](docs/adr/0009-panel-bmn-label-qr-impor-dan-laporan.md). Favorit, usulan layanan, dan cek status aplikasi dijelaskan di [ADR 0010](docs/adr/0010-favorit-usulan-dan-cek-status-aplikasi.md). ULID di URL record dan tautan unduh bertanda tangan dijelaskan di [ADR 0011](docs/adr/0011-ulid-di-url-dan-tautan-unduh-bertanda-tangan.md). Akun uji per peran khusus lokal dijelaskan di [ADR 0012](docs/adr/0012-akun-uji-per-peran-khusus-lokal.md).
 
 Dokumen keamanan dan operasional:
 

@@ -28,6 +28,9 @@ class ServiceResource extends Resource
 {
     protected static ?string $model = Service::class;
 
+    // URL panel memakai ULID, bukan ID angka yang bisa ditebak berurutan (ADR 0011).
+    protected static ?string $recordRouteKeyName = 'public_id';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';

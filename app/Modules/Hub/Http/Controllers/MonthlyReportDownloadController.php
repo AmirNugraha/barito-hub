@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class MonthlyReportDownloadController
 {
-    public function __invoke(Request $request, int $report, DownloadMonthlyReport $download): StreamedResponse
+    public function __invoke(Request $request, string $report, DownloadMonthlyReport $download): StreamedResponse
     {
         return $download($request->user(), $report);
     }

@@ -5,6 +5,7 @@ namespace App\Shared\Models;
 use App\Shared\Enums\FileCategory;
 use App\Shared\Enums\FileClassification;
 use App\Shared\Policies\StoredFilePolicy;
+use App\Shared\Support\SignedLink;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -54,7 +55,7 @@ class StoredFile extends Model
 
     public function url(): string
     {
-        return route('files.show', $this->id);
+        return SignedLink::route('files.show', ['file' => $this->id]);
     }
 
     public function isSvg(): bool

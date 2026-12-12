@@ -16,6 +16,12 @@
             <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100" role="status">{{ __('login.google_disabled') }}</p>
         @endif
 
+        @if (app(\App\Modules\Hub\Auth\LocalLogin::class)->available())
+            <a href="{{ route('login.local') }}" class="inline-flex items-center justify-center rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                {{ __('login.local.link') }}
+            </a>
+        @endif
+
         <p class="text-xs text-slate-600 dark:text-slate-300">
             {{ __('login.privacy') }}
             <a href="{{ $identity->privacyUrl }}" class="underline underline-offset-2">{{ __('privacy.link') }}</a>

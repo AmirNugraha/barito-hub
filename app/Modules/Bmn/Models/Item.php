@@ -5,6 +5,7 @@ namespace App\Modules\Bmn\Models;
 use App\Modules\Bmn\Enums\ItemCondition;
 use App\Modules\Bmn\Enums\ItemStatus;
 use App\Modules\Bmn\Policies\BmnPolicy;
+use App\Shared\Models\Concerns\HasPublicId;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\Unit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -53,7 +54,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 ])]
 class Item extends Model
 {
-    use LogsActivity, SoftDeletes;
+    use HasPublicId, LogsActivity, SoftDeletes;
 
     public const CODE_PREFIX = 'BMN-';
 

@@ -37,6 +37,9 @@ class TemplateResource extends Resource
 {
     protected static ?string $model = Template::class;
 
+    // URL panel memakai ULID, bukan ID angka yang bisa ditebak berurutan (ADR 0011).
+    protected static ?string $recordRouteKeyName = 'public_id';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentDuplicate;
 
     protected static ?int $navigationSort = 2;

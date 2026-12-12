@@ -22,9 +22,9 @@ final class DownloadMonthlyReport
         private readonly EventRecorder $events,
     ) {}
 
-    public function __invoke(User $user, int $reportId): StreamedResponse
+    public function __invoke(User $user, string $publicId): StreamedResponse
     {
-        $report = MonthlyReport::query()->with('file')->find($reportId);
+        $report = MonthlyReport::query()->with('file')->wherePublicId($publicId)->first();
 
         if ($report === null || $report->file === null) {
             throw new NotFoundHttpException;

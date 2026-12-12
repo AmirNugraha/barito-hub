@@ -391,6 +391,8 @@ Sisi pengguna terdiri atas halaman publik dan halaman login; sisi pengelola mema
 
 Parameter `?src=wordpress` atau `?src=qr` pada URL masuk disimpan di sesi agar klik berikutnya tercatat dengan sumber yang benar.
 
+Catatan v1.7 (ADR 0011): URL record di ketiga panel memakai ULID (`public_id`), bukan ID angka, misalnya `/bmn/items/{ulid}`. Tautan unduh (`/berkas/{uuid}`, template, laporan bulanan) bertanda tangan dan berlaku 30–60 menit; hak akses tetap diperiksa Policy. Slug layanan, `/go/{slug}`, QR, dan label QR BMN tidak berubah.
+
 **Pedoman tampilan**
 
 - Kartu layanan: ikon 48 px, nama, satu baris deskripsi, label kategori, titik status

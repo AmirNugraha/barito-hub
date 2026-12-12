@@ -90,4 +90,17 @@ return [
         public_path('storage') => storage_path('app/public'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tautan unduh bertanda tangan (ADR 0011)
+    |--------------------------------------------------------------------------
+    |
+    | Masa berlaku dasar (menit) tautan /berkas, unduh template, dan unduh
+    | laporan bulanan. Tautan sah antara nilai ini dan dua kalinya sejak
+    | halaman dibuka; setelah itu pengguna cukup memuat ulang halaman.
+    |
+    */
+
+    'signed_link_minutes' => (int) env('SIGNED_LINK_MINUTES', 30),
+
 ];

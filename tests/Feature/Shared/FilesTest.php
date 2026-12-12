@@ -83,12 +83,12 @@ it('tamu boleh mengunduh berkas umum dengan header aman', function () {
     $png = storeFile(UploadedFile::fake()->image('logo.png', 20, 20));
     $svg = storeFile(svgUpload('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'));
 
-    $this->get('/berkas/'.$png->id)
+    $this->get(signedRoute('files.show', ['file' => $png->id]))
         ->assertOk()
         ->assertHeader('Content-Type', 'image/png')
         ->assertHeader('X-Content-Type-Options', 'nosniff');
 
-    $response = $this->get('/berkas/'.$svg->id)->assertOk();
+    $response = $this->get(signedRoute('files.show', ['file' => $svg->id]))->assertOk();
 
     expect($response->headers->get('Content-Security-Policy'))->toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox")
         ->and($response->streamedContent())->toContain('<rect');
@@ -110,18 +110,18 @@ it('berkas internal hanya untuk pegawai aktif, terbatas hanya untuk pemilik dan 
 
     expect($restricted->classification)->toBe(FileClassification::Restricted);
 
-    $this->get('/berkas/'.$internal->id)->assertRedirect(route('login'));
-    $this->get('/berkas/'.$restricted->id)->assertRedirect(route('login'));
+    $this->get(signedRoute('files.show', ['file' => $internal->id]))->assertRedirect(route('login'));
+    $this->get(signedRoute('files.show', ['file' => $restricted->id]))->assertRedirect(route('login'));
 
-    $this->actingAs($other)->get('/berkas/'.$internal->id)->assertOk();
-    $this->actingAs($other)->get('/berkas/'.$restricted->id)->assertForbidden();
-    $this->actingAs($inactive)->get('/berkas/'.$internal->id)->assertForbidden();
+    $this->actingAs($other)->get(signedRoute('files.show', ['file' => $internal->id]))->assertOk();
+    $this->actingAs($other)->get(signedRoute('files.show', ['file' => $restricted->id]))->assertForbidden();
+    $this->actingAs($inactive)->get(signedRoute('files.show', ['file' => $internal->id]))->assertForbidden();
 
-    $this->actingAs($owner)->get('/berkas/'.$restricted->id)
+    $this->actingAs($owner)->get(signedRoute('files.show', ['file' => $restricted->id]))
         ->assertOk()
         ->assertHeader('Content-Disposition', 'attachment; filename=pegawai.csv')
         ->assertHeader('Cache-Control', 'no-store, private');
-    $this->actingAs($admin)->get('/berkas/'.$restricted->id)->assertOk();
+    $this->actingAs($admin)->get(signedRoute('files.show', ['file' => $restricted->id]))->assertOk();
 
     expect(AppEvent::query()->where('event_type', 'file.downloaded')->count())->toBe(3);
 });
@@ -129,25 +129,25 @@ it('berkas internal hanya untuk pegawai aktif, terbatas hanya untuk pemilik dan 
 it('mengembalikan 404 untuk id tidak sah, tidak dikenal, atau berkas terhapus', function () {
     $file = storeFile(UploadedFile::fake()->image('logo.png', 10, 10));
 
-    $this->get('/berkas/bukan-uuid')->assertNotFound();
-    $this->get('/berkas/'.Str::uuid7())->assertNotFound();
+    $this->get(signedRoute('files.show', ['file' => 'bukan-uuid']))->assertNotFound();
+    $this->get(signedRoute('files.show', ['file' => Str::uuid7()]))->assertNotFound();
     $this->get('/berkas/..%2F..%2F.env')->assertNotFound();
 
     app(DeleteStoredFile::class)($file);
 
     Storage::disk('local')->assertMissing($file->path);
     expect(StoredFile::withTrashed()->find($file->id)?->trashed())->toBeTrue();
-    $this->get('/berkas/'.$file->id)->assertNotFound();
+    $this->get(signedRoute('files.show', ['file' => $file->id]))->assertNotFound();
 });
 
 it('membatasi laju unduhan berkas', function () {
     $file = storeFile(UploadedFile::fake()->image('logo.png', 10, 10));
 
     for ($i = 0; $i < 120; $i++) {
-        $this->get('/berkas/'.$file->id);
+        $this->get(signedRoute('files.show', ['file' => $file->id]));
     }
 
-    $this->get('/berkas/'.$file->id)->assertTooManyRequests();
+    $this->get(signedRoute('files.show', ['file' => $file->id]))->assertTooManyRequests();
 });
 
 it('hanya kontrak FileStorage yang memakai disk berkas secara langsung', function () {

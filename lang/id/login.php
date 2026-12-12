@@ -21,6 +21,30 @@ return [
         'failed' => 'Email atau kata sandi tidak cocok, atau akun ini bukan akun darurat.',
     ],
 
+    'local' => [
+        'title' => 'Masuk dengan akun uji',
+        'link' => 'Masuk dengan akun uji (khusus lokal)',
+        'warning_title' => 'Khusus pengujian di komputer pengembang',
+        'warning' => 'Halaman ini hanya ada bila APP_ENV=local dan HUB_LOCAL_LOGIN=true. Akun di bawah adalah akun uji fiktif; akun pegawai sungguhan tidak bisa dimasuki dari sini.',
+        'intro' => 'Pilih akun untuk menguji hak akses tiap peran. Peran yang wajib TOTP tetap melewati langkah verifikasi: salin kode di kolom Kode TOTP, lalu tekan Masuk.',
+        'current' => 'Saat ini masuk sebagai :name. Memilih akun lain akan mengakhiri sesi ini lebih dulu.',
+        'empty' => 'Belum ada akun uji. Jalankan <code>php artisan db:seed --class=DemoUserSeeder</code>, lalu muat ulang halaman ini.',
+        'inactive' => 'nonaktif',
+        'submit' => 'Masuk',
+        'code_hint' => 'Kode TOTP berganti tiap 30 detik dan hanya bisa dipakai sekali. Bila ditolak, muat ulang halaman ini untuk kode baru.',
+        'columns' => [
+            'account' => 'Akun',
+            'role' => 'Peran',
+            'unit' => 'Unit kerja',
+            'code' => 'Kode TOTP',
+            'action' => 'Aksi',
+        ],
+        'failed' => [
+            'not_registered' => 'Akun ini bukan akun uji.',
+            'inactive' => 'Akun nonaktif ditolak, sama seperti login Google untuk pegawai nonaktif.',
+        ],
+    ],
+
     'two_factor' => [
         'title' => 'Verifikasi dua langkah',
         'intro' => 'Masukkan 6 digit kode dari aplikasi autentikator Anda.',

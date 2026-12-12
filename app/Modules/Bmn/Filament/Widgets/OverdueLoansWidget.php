@@ -37,7 +37,7 @@ class OverdueLoansWidget extends TableWidget
             ->paginated([10, 25])
             ->columns([
                 TextColumn::make('item.inventory_code')->label(__('bmn.items.inventory_code'))->fontFamily('mono')
-                    ->url(fn (Loan $record): string => ItemResource::getUrl('view', ['record' => $record->item_id])),
+                    ->url(fn (Loan $record): string => ItemResource::getUrl('view', ['record' => $record->item])),
                 TextColumn::make('item.name')->label(__('bmn.loans.item')),
                 TextColumn::make('borrower.name')->label(__('bmn.loans.borrower')),
                 TextColumn::make('due_at')->label(__('bmn.loans.due_at'))->dateTime('d-m-Y H:i')->color('danger'),

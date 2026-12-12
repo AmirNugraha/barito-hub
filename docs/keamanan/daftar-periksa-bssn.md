@@ -40,6 +40,7 @@ Status:
 | Pembatasan percobaan: login sandi darurat dan TOTP 5/menit per IP; Google 5/menit per sesi dan 30/menit per IP | `HubServiceProvider::configureRateLimiting`, `SecurityTest` (6 percobaan darurat → 429) | Terpenuhi | ☐ |
 | Akun darurat: sandi acak 20 karakter (bcrypt), lewat `/masuk/darurat` yang tidak ditautkan, tetap wajib TOTP | `hub:emergency-admin`, ADR 0003 | Terpenuhi | ☐ |
 | Login sandi Filament dimatikan, jadi tidak ada jalan masuk kedua | `AdminPanelProvider` tanpa `->login()` | Terpenuhi | ☐ |
+| Akun uji `/masuk/uji` hanya terdaftar di `APP_ENV` local/testing dan butuh `HUB_LOCAL_LOGIN=true`; hanya akun `@uji.barito-hub.test`; TOTP tetap diminta (ADR 0012). Pastikan di staging dan produksi `/masuk/uji` menjawab 404 | `LocalLogin`, `LocalLoginTest` | Terpenuhi | ☐ |
 
 ### b. Manajemen sesi
 
@@ -58,6 +59,7 @@ Status:
 | `/go` memeriksa login, terdaftar, peran, seksi, dan jaringan kantor secara berurutan | `CheckServiceAccess`, `tests/Feature/Hub/Access/AccessRulesTest.php`, `GoTest` | Terpenuhi | ☐ |
 | URL aplikasi wajib login atau khusus kantor tidak dicetak di HTML katalog | ADR 0002, `CatalogTest` (AC01) | Terpenuhi | ☐ |
 | Berkas diunduh lewat `/berkas/{uuid}` dengan `StoredFilePolicy` (umum, internal, terbatas) | `ServeStoredFile`, `FilesTest` | Terpenuhi | ☐ |
+| URL record panel memakai ULID (`public_id`), bukan ID angka berurutan; ID angka menghasilkan 404 (ADR 0011) | `HasPublicId`, `tests/Feature/Shared/PublicIdTest.php` | Terpenuhi | ☐ |
 | Menu Pengaturan, statistik, dan log audit khusus administrator | `Gate::define` di `HubServiceProvider`, `SettingsTest`, `StatisticsTest` | Terpenuhi | ☐ |
 | Panel `/admin` dibatasi IP kantor | Opsional di rancangan; ditunda sampai setelah UAT | Tindakan | ☐ |
 
@@ -131,6 +133,7 @@ Status:
 | Rate limit `/go` 60/menit per akun (tamu per IP) | `SecurityTest` (permintaan ke-61 → 429) | Terpenuhi | ☐ |
 | Rate limit login 5/menit | `SecurityTest` | Terpenuhi | ☐ |
 | Rate limit unduhan berkas 120/menit | `FilesTest` | Terpenuhi | ☐ |
+| Tautan unduh (berkas, template, laporan) bertanda tangan dan berbatas waktu 30–60 menit; tautan yang diubah atau kedaluwarsa ditolak 403, Policy tetap diperiksa (ADR 0011) | `SignedLink`, `tests/Feature/Shared/SignedLinksTest.php` | Terpenuhi | ☐ |
 | Tes AC11 terpusat | `tests/Feature/Shared/SecurityTest.php` | Terpenuhi | n/a |
 
 ### k. File

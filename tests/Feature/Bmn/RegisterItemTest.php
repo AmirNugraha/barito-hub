@@ -10,6 +10,7 @@ use App\Shared\Enums\FileCategory;
 use App\Shared\Enums\FileClassification;
 use App\Shared\Models\AppEvent;
 use App\Shared\Models\Unit;
+use App\Shared\Support\PublicId;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -52,7 +53,7 @@ it('kode barang dan NUP diisi berpasangan dan pasangannya unik', function () {
         ->and(registerItem($this->operator)->asset_code)->toBeNull();
 
     $copy = Item::query()->where('nup', 5)->firstOrFail()->only(['category_id', 'location_id', 'unit_id', 'name', 'asset_code', 'nup']);
-    expect(fn () => Item::query()->insert($copy))->toThrow(UniqueConstraintViolationException::class);
+    expect(fn () => Item::query()->insert([...$copy, 'public_id' => PublicId::generate()]))->toThrow(UniqueConstraintViolationException::class);
 });
 
 it('menolak kategori, lokasi, atau seksi yang nonaktif dan tahun perolehan di masa depan', function (Closure $prepare, string $field) {

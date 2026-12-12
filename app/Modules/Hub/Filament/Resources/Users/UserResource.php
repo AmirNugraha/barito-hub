@@ -22,6 +22,9 @@ class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
+    // URL panel memakai ULID, bukan ID angka yang bisa ditebak berurutan (ADR 0011).
+    protected static ?string $recordRouteKeyName = 'public_id';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
     protected static ?string $recordTitleAttribute = 'name';

@@ -1,8 +1,10 @@
 <?php
 
+use App\Modules\Hub\Auth\LocalLogin;
 use App\Modules\Hub\Http\Controllers\AccessDeniedController;
 use App\Modules\Hub\Http\Controllers\Auth\EmergencyLoginController;
 use App\Modules\Hub\Http\Controllers\Auth\GoogleLoginController;
+use App\Modules\Hub\Http\Controllers\Auth\LocalLoginController;
 use App\Modules\Hub\Http\Controllers\Auth\LoginPageController;
 use App\Modules\Hub\Http\Controllers\Auth\LogoutController;
 use App\Modules\Hub\Http\Controllers\Auth\TwoFactorChallengeController;
@@ -11,6 +13,7 @@ use App\Modules\Hub\Http\Controllers\MonthlyReportDownloadController;
 use App\Modules\Hub\Livewire\Home;
 use App\Modules\Hub\Livewire\ProposeService;
 use App\Modules\Hub\Livewire\ServicePage;
+use App\Shared\Support\PublicId;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,9 +50,19 @@ Route::middleware('web')->group(function (): void {
 
     Route::post('/keluar', LogoutController::class)->middleware('auth')->name('logout');
 
+    // Akun uji per peran (ADR 0012): rute hanya ada di APP_ENV local/testing, dan
+    // controller tetap menolak (404) bila HUB_LOCAL_LOGIN tidak true.
+    if (app()->environment(LocalLogin::ENVIRONMENTS)) {
+        Route::get('/masuk/uji', [LocalLoginController::class, 'show'])->name('login.local');
+        Route::post('/masuk/uji', [LocalLoginController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('login.local.store');
+    }
+
     // Laporan bulanan per seksi (S8a): hak unduh diperiksa MonthlyReportPolicy (cakupan unit dan TOTP).
+    // {report} = ULID; tautan wajib bertanda tangan dan berbatas waktu (ADR 0011).
     Route::get('/admin/laporan-bulanan/{report}/unduh', MonthlyReportDownloadController::class)
-        ->middleware(['auth', 'throttle:files'])
-        ->whereNumber('report')
+        ->middleware(['auth', 'signed:relative', 'throttle:files'])
+        ->where('report', PublicId::PATTERN)
         ->name('reports.monthly.download');
 });

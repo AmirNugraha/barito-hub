@@ -28,6 +28,7 @@ use App\Modules\Persuratan\Models\Template;
 use App\Modules\Persuratan\Models\TemplateCategory;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
+use App\Shared\Support\SignedLink;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,6 +65,16 @@ pest()->extend(TestCase::class)->in('Concurrency');
 | Fungsi bantu
 |--------------------------------------------------------------------------
 */
+
+/**
+ * Tautan unduh bertanda tangan seperti yang dibentuk halaman (ADR 0011).
+ *
+ * @param  array<string, mixed>  $parameters
+ */
+function signedRoute(string $name, array $parameters): string
+{
+    return SignedLink::route($name, $parameters);
+}
 
 function seedReferenceData(): void
 {

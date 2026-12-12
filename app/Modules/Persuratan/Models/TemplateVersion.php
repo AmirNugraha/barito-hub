@@ -3,6 +3,7 @@
 namespace App\Modules\Persuratan\Models;
 
 use App\Modules\Persuratan\Policies\TemplatePolicy;
+use App\Shared\Models\Concerns\HasPublicId;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,6 +31,8 @@ use Illuminate\Support\Carbon;
 #[UsePolicy(TemplatePolicy::class)]
 class TemplateVersion extends Model
 {
+    use HasPublicId;
+
     public const UPDATED_AT = null;
 
     /**

@@ -57,7 +57,7 @@ class RepairResource extends Resource
             ->defaultSort('reported_at', 'desc')
             ->columns([
                 TextColumn::make('item.inventory_code')->label(__('bmn.items.inventory_code'))->fontFamily('mono')
-                    ->url(fn (Repair $record): string => ItemResource::getUrl('view', ['record' => $record->item_id])),
+                    ->url(fn (Repair $record): string => ItemResource::getUrl('view', ['record' => $record->item])),
                 TextColumn::make('item.name')->label(__('bmn.loans.item'))->searchable(),
                 TextColumn::make('problem')->label(__('bmn.attributes.problem'))->limit(50),
                 TextColumn::make('reported_at')->label(__('bmn.repairs.reported_at'))->dateTime('d-m-Y')->sortable(),

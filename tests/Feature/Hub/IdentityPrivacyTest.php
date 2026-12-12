@@ -109,7 +109,7 @@ it('menampilkan logo, nama instansi, teks kaki, dan tautan privasi di halaman pu
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('src="'.route('files.show', $logo->id).'"', false)
+        ->assertSee('src="'.e(signedRoute('files.show', ['file' => $logo->id])).'"', false)
         ->assertSee('Balai Uji')
         ->assertSee('Teks kaki khusus')
         ->assertSee('href="'.route('about').'#privasi"', false);
@@ -173,6 +173,6 @@ it('menampilkan logo instansi sebagai brand panel /admin', function () {
 
     $this->actingAs($admin)->get('/admin')
         ->assertOk()
-        ->assertSee('src="'.route('files.show', $logo->id).'"', false)
+        ->assertSee('src="'.e(signedRoute('files.show', ['file' => $logo->id])).'"', false)
         ->assertSee(__('hub.brand'));
 });

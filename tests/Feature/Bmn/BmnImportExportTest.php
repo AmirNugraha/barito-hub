@@ -179,7 +179,7 @@ it('menolak laporan bagi pegawai biasa', function () {
 
 it('mencetak label QR berisi kode inventaris dan URL label (AC10)', function () {
     $items = [registerItem($this->operator), registerItem($this->operator, ['name' => 'Proyektor aula'])];
-    $ids = implode(',', array_map(fn (Item $item): int => $item->id, $items));
+    $ids = implode(',', array_map(fn (Item $item): string => $item->public_id, $items));
 
     $response = $this->actingAs($this->operator)->get(route('bmn.labels.print', ['items' => $ids]));
 

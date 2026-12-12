@@ -8,6 +8,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,6 +27,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->report(function (Throwable $exception): void {
             app(RecordSystemError::class)($exception);
+        });
+
+        // Tautan unduh bertanda tangan yang kedaluwarsa atau diubah (ADR 0011): 403 dengan petunjuk.
+        $exceptions->render(function (InvalidSignatureException $exception, Request $request) {
+            return $request->expectsJson()
+                ? null
+                : response()->view('errors.layout', ['code' => '403', 'messageKey' => 'link_invalid'], 403);
         });
 
         $exceptions->shouldRenderJsonWhen(

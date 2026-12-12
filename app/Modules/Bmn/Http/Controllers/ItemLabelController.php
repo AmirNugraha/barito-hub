@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 /**
  * GET /bmn/barang/{kode}: tujuan label QR; setelah login diteruskan ke detail barang.
- * GET /bmn/label/cetak?items=1,2,3: halaman cetak label (Operator BMN).
+ * GET /bmn/label/cetak?items={ulid},{ulid}: halaman cetak label (Operator BMN).
  */
 final class ItemLabelController
 {
@@ -21,7 +21,7 @@ final class ItemLabelController
 
     public function print(Request $request, BuildItemLabels $build): View
     {
-        $ids = array_map('intval', explode(',', (string) $request->query('items', '')));
+        $ids = array_map('trim', explode(',', (string) $request->query('items', '')));
 
         return view('bmn::labels', ['labels' => $build($request->user(), $ids)]);
     }

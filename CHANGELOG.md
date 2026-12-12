@@ -6,6 +6,27 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), da
 
 ## [Unreleased]
 
+### Ditambahkan (akun uji per peran, khusus lokal)
+
+- **`/masuk/uji`** ([ADR 0012](docs/adr/0012-akun-uji-per-peran-khusus-lokal.md)): pilih akun uji untuk menguji tiap peran tanpa akun Google.
+  - Rute hanya didaftarkan bila `APP_ENV` `local`/`testing`, dan aktif hanya bila `HUB_LOCAL_LOGIN=true`.
+  - Hanya akun `@uji.barito-hub.test` yang bisa dipakai; TOTP tetap diminta untuk peran yang mewajibkannya (kode ditampilkan di halaman uji).
+  - Berpindah akun mengakhiri sesi lama; setiap percobaan dicatat dengan metode `local_test`.
+- **`Database\Seeders\DemoUserSeeder`** (manual, menolak berjalan di luar lokal): delapan akun uji untuk administrator, operator layanan (Keuangan), Operator Persuratan, Operator BMN, pimpinan balai, kepala seksi RHL, pegawai, dan pegawai nonaktif.
+- **Tes** `tests/Feature/Hub/LocalLoginTest.php`, termasuk penjaga bahwa `.env.production.example` tidak menyalakan fitur ini.
+### Keamanan (ULID di URL dan tautan unduh bertanda tangan)
+
+- **URL record memakai ULID** ([ADR 0011](docs/adr/0011-ulid-di-url-dan-tautan-unduh-bertanda-tangan.md)):
+  - kolom `public_id` (ULID huruf kecil, unik, wajib) di `users`, `units`, `services`, `announcements`, `monthly_reports`, `surat_templates`, `surat_template_versions`, dan `bmn_items`; record lama diisi oleh migrasi (`App\Shared\Database\PublicIdColumn`);
+  - trait `App\Shared\Models\Concerns\HasPublicId` (isi otomatis, tidak bisa diubah, menjadi kunci rute); resource Filament memakai `$recordRouteKeyName = 'public_id'`;
+  - URL seperti `/admin/services/{ulid}/edit` dan `/bmn/items/{ulid}`; ID angka menghasilkan 404;
+  - halaman cetak label `/bmn/label/cetak` menerima ULID barang.
+- **Tautan unduh bertanda tangan dan berbatas waktu** (`App\Shared\Support\SignedLink`, middleware `signed:relative`):
+  - `/berkas/{uuid}`, unduh template, unduh versi template, dan unduh laporan bulanan;
+  - berlaku 30–60 menit (`SIGNED_LINK_MINUTES`, bawaan 30); Policy tetap diperiksa;
+  - tautan tanpa tanda tangan, kedaluwarsa, atau diubah mendapat halaman 403 "Tautan tidak berlaku".
+- **Tidak berubah**: `/layanan/{slug}`, `/go/{slug}`, QR beranda dan layanan, serta label QR BMN `/bmn/barang/{kode}`.
+- **Tes**: `tests/Feature/Shared/PublicIdTest.php` dan `SignedLinksTest.php`; tes unduh lama kini memakai tautan bertanda tangan (`signedRoute()` di `tests/Pest.php`).
 ### Ditambahkan (S8b Favorit, usulan layanan, dan cek status aplikasi, Tahap 4, v1.3.0)
 
 - **Favorit layanan (F16)** ([ADR 0010](docs/adr/0010-favorit-usulan-dan-cek-status-aplikasi.md)):

@@ -3,6 +3,7 @@
 namespace App\Modules\Persuratan\Models;
 
 use App\Modules\Persuratan\Policies\TemplatePolicy;
+use App\Shared\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[UsePolicy(TemplatePolicy::class)]
 class Template extends Model
 {
-    use SoftDeletes;
+    use HasPublicId, SoftDeletes;
 
     /**
      * @return array<string, string>

@@ -23,9 +23,9 @@ final class DownloadTemplate
         private readonly EventRecorder $events,
     ) {}
 
-    public function current(User $user, int $templateId): StreamedResponse
+    public function current(User $user, string $publicId): StreamedResponse
     {
-        $template = Template::query()->with('currentVersion.file')->find($templateId);
+        $template = Template::query()->with('currentVersion.file')->wherePublicId($publicId)->first();
 
         if ($template === null) {
             throw new NotFoundHttpException;
@@ -42,9 +42,9 @@ final class DownloadTemplate
         return $this->send($user, $version);
     }
 
-    public function version(User $user, int $versionId): StreamedResponse
+    public function version(User $user, string $publicId): StreamedResponse
     {
-        $version = TemplateVersion::query()->with(['template' => fn ($query) => $query->withTrashed(), 'file'])->find($versionId);
+        $version = TemplateVersion::query()->with(['template' => fn ($query) => $query->withTrashed(), 'file'])->wherePublicId($publicId)->first();
 
         if ($version === null) {
             throw new NotFoundHttpException;

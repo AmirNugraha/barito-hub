@@ -7,6 +7,7 @@ use App\Shared\Contracts\EventRecorder;
 use App\Shared\Contracts\QrCodeGenerator;
 use App\Shared\Enums\EventOutcome;
 use App\Shared\Models\User;
+use App\Shared\Support\PublicId;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +26,7 @@ final class BuildItemLabels
     ) {}
 
     /**
-     * @param  list<int>  $itemIds
+     * @param  list<string>  $itemIds  public_id (ULID) barang
      * @return list<array{code: string, name: string, location: string, qr: string}> qr = data URI SVG
      *
      * @throws ValidationException
@@ -34,7 +35,7 @@ final class BuildItemLabels
     {
         Gate::forUser($operator)->authorize('printLabels', Item::class);
 
-        $itemIds = array_values(array_unique(array_filter($itemIds, fn (int $id): bool => $id > 0)));
+        $itemIds = array_values(array_unique(array_filter($itemIds, fn (string $id): bool => PublicId::isValid($id))));
 
         if ($itemIds === []) {
             throw ValidationException::withMessages(['items' => __('bmn.errors.no_labels')]);
@@ -46,7 +47,7 @@ final class BuildItemLabels
 
         $labels = Item::query()
             ->with('location')
-            ->whereKey($itemIds)
+            ->whereIn('public_id', $itemIds)
             ->whereNotNull('inventory_code')
             ->orderBy('inventory_code')
             ->get()

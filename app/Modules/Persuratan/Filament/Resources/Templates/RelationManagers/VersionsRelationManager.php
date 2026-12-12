@@ -8,6 +8,7 @@ use App\Modules\Persuratan\Models\Template;
 use App\Modules\Persuratan\Models\TemplateVersion;
 use App\Shared\Enums\FileCategory;
 use App\Shared\Filament\PanelUser;
+use App\Shared\Support\SignedLink;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
@@ -94,7 +95,7 @@ class VersionsRelationManager extends RelationManager
                 Action::make('download')
                     ->label(__('persuratan.library.download'))
                     ->icon(Heroicon::OutlinedArrowDownTray)
-                    ->url(fn (TemplateVersion $record): string => route('persuratan.template-versions.download', $record->id)),
+                    ->url(fn (TemplateVersion $record): string => SignedLink::route('persuratan.template-versions.download', ['version' => $record->public_id])),
                 Action::make('activate')
                     ->label(__('persuratan.templates.activate'))
                     ->icon(Heroicon::OutlinedCheckCircle)

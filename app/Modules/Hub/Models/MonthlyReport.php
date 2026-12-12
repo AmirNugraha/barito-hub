@@ -4,6 +4,7 @@ namespace App\Modules\Hub\Models;
 
 use App\Modules\Hub\Policies\MonthlyReportPolicy;
 use App\Shared\Data\ReportPeriod;
+use App\Shared\Models\Concerns\HasPublicId;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
@@ -33,6 +34,8 @@ use Illuminate\Support\Carbon;
 #[UsePolicy(MonthlyReportPolicy::class)]
 class MonthlyReport extends Model
 {
+    use HasPublicId;
+
     public const SCOPE_ALL = 'all';
 
     /**

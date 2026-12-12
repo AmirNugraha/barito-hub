@@ -4,6 +4,7 @@ namespace App\Shared\Models;
 
 use App\Shared\Enums\UnitType;
 use App\Shared\Events\UnitChanged;
+use App\Shared\Models\Concerns\HasPublicId;
 use App\Shared\Policies\UnitPolicy;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,7 +36,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
-    use HasFactory, LogsActivity;
+    use HasFactory, HasPublicId, LogsActivity;
 
     /**
      * @return array<string, string>

@@ -3,6 +3,7 @@
 namespace App\Modules\Persuratan\Filament\Pages;
 
 use App\Modules\Persuratan\Models\Template;
+use App\Shared\Support\SignedLink;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -83,7 +84,7 @@ class TemplateLibrary extends Page implements HasTable
                 Action::make('download')
                     ->label(__('persuratan.library.download'))
                     ->icon(Heroicon::OutlinedArrowDownTray)
-                    ->url(fn (Template $record): string => route('persuratan.templates.download', $record->id)),
+                    ->url(fn (Template $record): string => SignedLink::route('persuratan.templates.download', ['template' => $record->public_id])),
             ])
             ->emptyStateHeading(__('persuratan.library.empty'));
     }

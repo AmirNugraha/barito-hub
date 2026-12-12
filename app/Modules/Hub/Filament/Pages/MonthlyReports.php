@@ -6,6 +6,7 @@ use App\Modules\Hub\Actions\Reports\GenerateMonthlyReports;
 use App\Modules\Hub\Models\MonthlyReport;
 use App\Shared\Data\ReportPeriod;
 use App\Shared\Models\User;
+use App\Shared\Support\SignedLink;
 use App\Shared\Support\UnitScope;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -96,7 +97,7 @@ class MonthlyReports extends Page implements HasTable
                 Action::make('download')
                     ->label(__('reports.monthly.download'))
                     ->icon(Heroicon::OutlinedArrowDownTray)
-                    ->url(fn (MonthlyReport $record): string => route('reports.monthly.download', $record->id))
+                    ->url(fn (MonthlyReport $record): string => SignedLink::route('reports.monthly.download', ['report' => $record->public_id]))
                     ->visible(fn (MonthlyReport $record): bool => Gate::allows('download', $record)),
             ])
             ->emptyStateHeading(__('reports.monthly.empty'))

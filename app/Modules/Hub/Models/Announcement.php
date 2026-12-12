@@ -4,6 +4,7 @@ namespace App\Modules\Hub\Models;
 
 use App\Modules\Hub\Enums\AnnouncementLevel;
 use App\Modules\Hub\Policies\AnnouncementPolicy;
+use App\Shared\Models\Concerns\HasPublicId;
 use Database\Factories\AnnouncementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -33,7 +34,7 @@ use Illuminate\Support\Carbon;
 class Announcement extends Model
 {
     /** @use HasFactory<AnnouncementFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicId;
 
     /**
      * @return array<string, string>

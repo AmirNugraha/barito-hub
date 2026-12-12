@@ -10,6 +10,7 @@ use App\Shared\Models\AppEvent;
 use App\Shared\Models\StoredFile;
 use App\Shared\Models\Unit;
 use App\Shared\Models\User;
+use App\Shared\Support\PublicId;
 use Filament\Facades\Filament;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Storage;
@@ -177,7 +178,7 @@ it('mengizinkan unduh hanya sesuai cakupan unit dan mencatat kejadiannya', funct
     $tu = reportFor('2026-11', 'TU');
     $rhl = reportFor('2026-11', 'RHL');
     $all = reportFor('2026-11', null);
-    $url = fn (MonthlyReport $report): string => route('reports.monthly.download', $report->id);
+    $url = fn (MonthlyReport $report): string => signedRoute('reports.monthly.download', ['report' => $report->public_id]);
 
     $head = createLeader('TU');
     $this->actingAs($head)->get($url($tu))
@@ -191,7 +192,7 @@ it('mengizinkan unduh hanya sesuai cakupan unit dan mencatat kejadiannya', funct
     $this->actingAs(createAdministrator())->get($url($rhl))->assertOk();
     $this->actingAs(createUserWithRole('pegawai', ['unit_id' => $tu->unit_id]))->get($url($tu))->assertForbidden();
     $this->actingAs(User::factory()->withRole(User::ROLE_LEADER)->create(['unit_id' => $tu->unit_id]))->get($url($tu))->assertForbidden();
-    $this->actingAs($head)->get(route('reports.monthly.download', 999999))->assertNotFound();
+    $this->actingAs($head)->get(signedRoute('reports.monthly.download', ['report' => PublicId::generate()]))->assertNotFound();
 
     $event = AppEvent::query()->where('event_type', 'report.monthly.downloaded')->where('actor_id', $head->id)->sole();
     expect($event->metadata)->toEqual(['period' => '2026-11', 'scope_key' => 'unit-'.$tu->unit_id]);
@@ -200,7 +201,7 @@ it('mengizinkan unduh hanya sesuai cakupan unit dan mencatat kejadiannya', funct
 it('mengarahkan tamu yang mengunduh laporan ke halaman masuk', function () {
     generateReports();
 
-    $this->get(route('reports.monthly.download', reportFor('2026-11', 'TU')->id))->assertRedirect('/masuk');
+    $this->get(signedRoute('reports.monthly.download', ['report' => reportFor('2026-11', 'TU')->public_id]))->assertRedirect('/masuk');
 });
 
 it('menolak unduh lewat rute berkas umum bagi pimpinan', function () {

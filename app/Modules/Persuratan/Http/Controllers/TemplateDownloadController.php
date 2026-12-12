@@ -12,12 +12,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class TemplateDownloadController
 {
-    public function current(Request $request, int $template, DownloadTemplate $download): StreamedResponse
+    public function current(Request $request, string $template, DownloadTemplate $download): StreamedResponse
     {
         return $download->current($request->user(), $template);
     }
 
-    public function version(Request $request, int $version, DownloadTemplate $download): StreamedResponse
+    public function version(Request $request, string $version, DownloadTemplate $download): StreamedResponse
     {
         return $download->version($request->user(), $version);
     }

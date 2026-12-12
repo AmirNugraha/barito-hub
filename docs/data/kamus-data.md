@@ -1,10 +1,18 @@
 # Kamus data Barito Hub
 
-Versi: S8a dashboard pimpinan dan laporan bulanan (12 Desember 2026; sebelumnya S6 BMN; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
+Versi: ULID di URL (ADR 0011, 13 Desember 2026; sebelumnya S8b favorit, usulan, dan cek status; S8a dashboard pimpinan; S6 BMN; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
 
 Kamus ini wajib diperbarui setiap kali ada migrasi baru. Basis data adalah MySQL 8 (atau MariaDB 10.6+) dengan charset `utf8mb4_unicode_ci`. Waktu disimpan dalam zona aplikasi `Asia/Makassar` (WITA).
 
 Klasifikasi data: **Publik** (boleh tampil tanpa login), **Internal** (pegawai dan admin), **Pribadi** (data pribadi menurut UU 27/2022; akses terbatas, minimal), **Rahasia** (kredensial; selalu terenkripsi atau di-hash, tidak pernah dicatat ke log).
+
+## Pengenal publik `public_id` (ADR 0011)
+
+Tabel berikut punya kolom `public_id` untuk URL panel dan rute unduh: `users`, `units`, `services`, `announcements`, `monthly_reports`, `surat_templates`, `surat_template_versions`, `bmn_items`.
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| public_id | char(26) | tidak | ULID huruf kecil, unik (`{tabel}_public_id_unique`). Diisi trait `HasPublicId` saat record dibuat dan tidak pernah berubah; record lama diisi migrasi `2026_12_13_*_add_public_id_*`. ID angka (`id`) tetap kunci utama dan dipakai semua relasi | Internal |
 
 ## Tabel inti Hub
 
@@ -105,7 +113,7 @@ Jenis kejadian tambahan pada S2 (login dan akses):
 | --- | --- | --- | --- |
 | `access.allowed` | hub | `/go/{slug}` lolos pemeriksaan (subjek = aplikasi, pelaku = pengguna atau tamu) | `service`, `source`, `result` |
 | `access.denied` | hub | `/go/{slug}` ditolak, outcome `denied` | `service`, `source`, `result` (`need_login`, `not_registered`, `role_denied`, `unit_denied`, `outside_office`, `unavailable`) |
-| `auth.login.failed` | hub | Penolakan login Google, akun darurat, atau TOTP (`LoginAudit`) | `method` (`google`/`emergency`), `reason` (lihat `login_logs.reason`), `email_hash` |
+| `auth.login.failed` | hub | Penolakan login Google, akun darurat, atau TOTP (`LoginAudit`) | `method` (`google`/`emergency`/`local_test`), `reason` (lihat `login_logs.reason`), `email_hash` |
 | `auth.logout` | shared | `Illuminate\Auth\Events\Logout` | `guard` |
 | `auth.mfa.enabled`, `auth.mfa.disabled` | shared | Pengguna mengaktifkan atau mematikan TOTP sendiri | |
 | `user.mfa_reset` | hub | Administrator menekan **Reset 2FA** | |
@@ -224,7 +232,7 @@ Model: `App\Modules\Hub\Models\LoginLog`. Ditulis kelas `LoginAudit`. Retensi se
 | email_hash | char(64) | ya | HMAC-SHA256 email huruf kecil, untuk mencocokkan percobaan berulang | Internal |
 | success | tinyint(1) | tidak | 1 = berhasil masuk | Internal |
 | reason | varchar(40) | ya | Alasan gagal: `google_disabled`, `google_failed`, `email_unverified`, `not_registered`, `google_id_mismatch`, `inactive`, `invalid_credentials`, `mfa_invalid`, `mfa_expired` | Internal |
-| method | varchar(20) | tidak | `google` atau `emergency` | Internal |
+| method | varchar(20) | tidak | `google`, `emergency`, atau `local_test` (akun uji khusus lokal, ADR 0012) | Internal |
 | ip_hash | char(64) | ya | HMAC-SHA256 IP | Internal |
 | created_at | timestamp | ya | Waktu percobaan | Internal |
 

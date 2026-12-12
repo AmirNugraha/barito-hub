@@ -170,7 +170,7 @@ it('mengarahkan aksi massal Cetak label ke halaman cetak', function () {
 
     Livewire::test(ListItems::class)
         ->callTableBulkAction('printLabels', $items)
-        ->assertRedirect(route('bmn.labels.print', ['items' => $items->pluck('id')->implode(',')]));
+        ->assertRedirect(route('bmn.labels.print', ['items' => $items->pluck('public_id')->implode(',')]));
 });
 
 it('mengelola kategori dan lokasi lewat panel', function () {
