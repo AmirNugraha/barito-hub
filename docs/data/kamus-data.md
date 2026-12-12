@@ -1,6 +1,6 @@
 # Kamus data Barito Hub
 
-Versi: S6 BMN, data, peminjaman, dan perbaikan (12 Desember 2026; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
+Versi: S8a dashboard pimpinan dan laporan bulanan (12 Desember 2026; sebelumnya S6 BMN; pertama disusun S0, 8 Desember 2026). Acuan: bagian **Model data** di `docs/RANCANGAN-TEKNIS.md`.
 
 Kamus ini wajib diperbarui setiap kali ada migrasi baru. Basis data adalah MySQL 8 (atau MariaDB 10.6+) dengan charset `utf8mb4_unicode_ci`. Waktu disimpan dalam zona aplikasi `Asia/Makassar` (WITA).
 
@@ -123,7 +123,7 @@ Jenis kejadian tambahan pada S3 (pengerasan, berkas, retensi, backup):
 | `system.error` | shared | Eksepsi tak tertangani (`RecordSystemError`), paling banyak 1 per menit per kelas | `exception` (nama kelas saja, tanpa pesan) |
 | `file.uploaded` | shared | `StoreUploadedFile` (subjek = `stored_files`) | `category`, `mime`, `size` |
 | `file.downloaded` | shared | `/berkas/{id}` untuk berkas internal atau terbatas (berkas umum tidak dicatat) | `category` |
-| `file.deleted` | shared | `DeleteStoredFile`, misalnya logo lama diganti, atau berkas yatim yang dihapus `hub:prune-files` | `category`, `reason` (`orphan` untuk `hub:prune-files`) |
+| `file.deleted` | shared | `DeleteStoredFile`, misalnya logo lama diganti, atau berkas yatim yang dihapus `hub:prune-files` | `category`, `reason` (`orphan` untuk `hub:prune-files`, `replaced` untuk laporan bulanan yang dibuat ulang) |
 | `data.pruned` | shared | `hub:prune-logs`; outcome `failed` bila berhenti karena rekap gagal | `table`, `deleted`, `before` (tanggal batas), `retention_months` |
 | `backup.succeeded` | shared | `BackupWasSuccessful` | `disk`, `encrypted` |
 | `backup.unencrypted` | shared | Backup berhasil tanpa `BACKUP_ARCHIVE_PASSWORD` di production (outcome `failed`) | `disk` |
@@ -148,6 +148,13 @@ Jenis kejadian tambahan pada S6 (BMN):
 | `bmn.item.moved` | bmn | `MoveItem` | `inventory_code`, `from_location_id`, `to_location_id` |
 | `bmn.repair.created` | bmn | `RecordRepair` (subjek = perbaikan) | `inventory_code`, `unit_id`. Uraian kerusakan **tidak** dicatat |
 | `bmn.repair.updated` | bmn | `UpdateRepairStatus` | `inventory_code`, `status`, `cost` |
+
+Jenis kejadian tambahan pada S8a (laporan pimpinan):
+
+| event_type | Modul | Pemicu | Metadata |
+| --- | --- | --- | --- |
+| `report.monthly.generated` | hub | `GenerateMonthlyReports` lewat `hub:monthly-report` atau tombol Buat ulang (subjek = rekap balai) | `period` (YYYY-MM), `files` (jumlah berkas), `trigger` (`command` untuk `hub:monthly-report`, `manual` untuk tombol Buat ulang) |
+| `report.monthly.downloaded` | hub | `DownloadMonthlyReport` (`/admin/laporan-bulanan/{id}/unduh`) | `period`, `scope_key` |
 
 ## Tabel log modul Hub (S2)
 
@@ -241,12 +248,12 @@ Indeks: unik `(name, date)`.
 
 ### `stored_files`: metadata berkas unggahan
 
-Model: `App\Shared\Models\StoredFile` (UUID, soft delete). Isi berkas ada di disk privat `config('hub.files_disk')` (bawaan `local` = `storage/app/private`) dengan path `{kategori}/{YYYY}/{MM}/{uuid}.{ekstensi}`. Ditulis hanya lewat Action `StoreUploadedFile` dan dibaca lewat `/berkas/{id}` (`ServeStoredFile` + `StoredFilePolicy`).
+Model: `App\Shared\Models\StoredFile` (UUID, soft delete). Isi berkas ada di disk privat `config('hub.files_disk')` (bawaan `local` = `storage/app/private`) dengan path `{kategori}/{YYYY}/{MM}/{uuid}.{ekstensi}`. Ditulis lewat Action `StoreUploadedFile` (unggahan) atau `StoreGeneratedFile` (berkas buatan sistem, misalnya laporan XLSX) dan dibaca lewat `/berkas/{id}` (`ServeStoredFile` + `StoredFilePolicy`). Laporan bulanan dibaca lewat rutenya sendiri dengan `MonthlyReportPolicy`.
 
 | Kolom | Tipe | Null | Keterangan | Klasifikasi |
 | --- | --- | --- | --- | --- |
 | id | char(36) | tidak | UUID v7, kunci utama dan pengenal di URL | Internal |
-| category | varchar(40) | tidak | Enum `FileCategory`: `identity_logo`, `employee_import`, `letter_template`, `item_photo` | Internal |
+| category | varchar(40) | tidak | Enum `FileCategory`: `identity_logo`, `employee_import`, `letter_template`, `item_photo`, `monthly_report` | Internal |
 | classification | varchar(10) | tidak | Enum `FileClassification`: `umum`, `internal`, `terbatas` | Internal |
 | disk | varchar(40) | tidak | Nama disk Laravel | Internal |
 | path | varchar(255) | tidak | Path di disk (nama UUID, bukan nama asli) | Internal |
@@ -269,6 +276,7 @@ Aturan kategori:
 | `employee_import` | csv | 1 MB | terbatas | Berkas impor sementara (`storage/app/private/imports`), dihapus setelah diproses dan tidak dicatat di `stored_files` |
 | `letter_template` | docx | 10 MB | internal | Template surat Persuratan (S4); semua pegawai aktif boleh mengunduh versi aktif |
 | `item_photo` | jpg/jpeg, webp, png | 2 MB | internal | Foto barang BMN (S6; unggah di panel S7); gambar raster diperiksa `getimagesize` |
+| `monthly_report` | xlsx | 10 MB | terbatas | Laporan bulanan per seksi (S8a); dibuat sistem, tidak bisa diunggah; pemilik = `monthly_reports` |
 
 ## Tabel modul Persuratan (S4)
 
@@ -490,6 +498,33 @@ Pengaruh tahap ke barang:
 | `selesai` | `tersedia` | `baik` atau `rusak_ringan` |
 | `tidak_bisa_diperbaiki` | `tidak_aktif` | `rusak_berat` |
 
+## Tabel laporan pimpinan (modul Hub, S8a)
+
+### `monthly_reports`: laporan bulanan per seksi
+
+Model: `App\Modules\Hub\Models\MonthlyReport` (`MonthlyReportPolicy`). Satu baris per bulan dan cakupan: rekap balai (`unit_id` null) atau satu unit aktif. Dibuat `hub:monthly-report` tiap tanggal 1 pukul 07.00 WITA untuk bulan sebelumnya, atau tombol **Buat ulang** di halaman Laporan bulanan (ADR 0007).
+
+| Kolom | Tipe | Null | Keterangan | Klasifikasi |
+| --- | --- | --- | --- | --- |
+| id | bigint unsigned | tidak | Kunci utama | Internal |
+| period | date | tidak | Tanggal 1 bulan laporan | Internal |
+| unit_id | bigint unsigned | ya | FK `units` (RESTRICT); null = rekap balai | Internal |
+| scope_key | varchar(30) | tidak | `all` atau `unit-{id}`; unik bersama `period` (NULL tidak dihitung unik oleh MySQL) | Internal |
+| stored_file_id | char(36) | tidak | FK `stored_files` (RESTRICT), kategori `monthly_report`, klasifikasi terbatas. Saat dibuat ulang diganti berkas baru; berkas lama dihapus (soft delete) | Internal |
+| generated_at | timestamp | tidak | Waktu berkas dibuat | Internal |
+| generated_by | bigint unsigned | ya | FK `users` (SET NULL); null = terjadwal | Internal |
+| created_at, updated_at | timestamp | ya | | Internal |
+
+Indeks: unik `(period, scope_key)`, `unit_id`.
+
+Isi berkas XLSX (OpenSpout): satu lembar per sumber `UnitReportSource` ditambah lembar Keterangan. Hanya angka agregat; tanpa nama pegawai, perihal surat, tujuan pinjam, atau uraian kerusakan.
+
+| Lembar | Kolom | Sumber |
+| --- | --- | --- |
+| Pemakaian layanan | Seksi, Layanan, Diizinkan, Ditolak, Jumlah | `click_stats_daily` (klik hari ini dari `click_logs`) |
+| Nomor surat | Seksi, Jenis naskah, Terpakai, Batal | `surat_outgoing` menurut `letter_date` |
+| BMN | Seksi, Barang aktif, Dipinjam, Terlambat kembali, Rusak ringan, Rusak berat, Sedang diperbaiki, Perbaikan selesai, Biaya perbaikan (Rp) | `bmn_items`, `bmn_loans` (posisi saat dibuat); `bmn_repairs` menurut `finished_at` |
+
 ## Tabel katalog (modul Hub, S1)
 
 Migrasi di `app/Modules/Hub/database/migrations`. Aturan akses disimpan di layanan dan, bila perlu, di aplikasi. Kolom JSON `allowed_roles` dan `allowed_units` yang kosong atau null berarti tidak dibatasi. Rangkaian pemeriksaan `AccessRule` dibangun di S2; pada S1 aturan disimpan dan dipakai untuk penanda di katalog serta placeholder `/go` (ADR 0002).
@@ -654,4 +689,6 @@ units 1 ──< bmn_items (unit_id, RESTRICT; unit dirujuk tidak bisa dihapus)
 bmn_items 1 ──< bmn_location_histories (CASCADE), bmn_loans, bmn_repairs (RESTRICT)
 users 1 ──< bmn_loans (borrower_id, handled_by, returned_handled_by; RESTRICT)
 bmn_items >── 1 stored_files (photo_file_id, SET NULL)
+units 1 ──< monthly_reports (unit_id, RESTRICT; null = rekap balai)
+monthly_reports >── 1 stored_files (stored_file_id, RESTRICT)
 ```

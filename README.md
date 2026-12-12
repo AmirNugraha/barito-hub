@@ -135,6 +135,7 @@ Jadwal (WITA):
 | `hub:prune-logs` | 02.00 |
 | `hub:prune-files` (berkas unggahan yatim > 24 jam) | 02.15 |
 | `backup:monitor` | 08.00 |
+| `hub:monthly-report` (laporan bulanan per seksi untuk bulan lalu) | tanggal 1, 07.00 |
 
 Konfigurasi produksi ada di `.env.production.example` (`APP_DEBUG=false`, `FORCE_HTTPS=true`, `SESSION_SECURE_COOKIE=true`, `BACKUP_*`). Langkah lengkapnya ada di [docs/operasional/deploy.md](docs/operasional/deploy.md).
 
@@ -154,6 +155,7 @@ Konfigurasi produksi ada di `.env.production.example` (`APP_DEBUG=false`, `FORCE
 | Rekap harian (hari yang terlewat, atau satu tanggal) | `php artisan hub:rollup-daily [--date=Y-m-d] [--from=Y-m-d]` |
 | Rekap lalu bersihkan log yang lewat masa simpan | `php artisan hub:prune-logs` |
 | Hapus berkas unggahan yatim (> 24 jam, tidak dipakai) | `php artisan hub:prune-files` |
+| Buat laporan bulanan per seksi (bawaan bulan lalu) | `php artisan hub:monthly-report [--period=YYYY-MM] [--force]` |
 | Impor ulang klasifikasi arsip dari `docs/data/klasifikasi-arsip.csv` | `php artisan db:seed --class="App\Modules\Persuratan\database\seeders\ClassificationSeeder"` |
 | Pemeriksaan kesehatan (DB, disk, backup, cron, antrean, rekap) | `php artisan hub:health` |
 | Backup sekarang / daftar arsip | `php artisan backup:run` / `php artisan backup:list` |
@@ -175,7 +177,7 @@ Di PowerShell: `$env:DB_CONNECTION='mysql'; $env:DB_DATABASE='hub_barito_test'; 
 ```
 app/
   Modules/
-    Hub/          HubServiceProvider, panel /admin (Layanan, Pengumuman, Pengguna, Unit kerja, QR code, Pengaturan, Log audit)
+    Hub/          HubServiceProvider, panel /admin (Layanan, Pengumuman, Pengguna, Unit kerja, QR code, Pengaturan, Log audit; Dashboard pimpinan dan Laporan bulanan)
       Access/       AccessRule berantai (login, terdaftar, peran, seksi, jaringan kantor) untuk /go (ADR 0003)
       Actions/      satu use case satu kelas (layanan, aplikasi, pengumuman, pengguna, katalog, login, pengaturan)
       Auth/         LoginAudit, langkah TOTP tertunda, alasan penolakan login
@@ -184,6 +186,7 @@ app/
       Support/      InstitutionIdentity (identitas dari Pengaturan untuk view)
       Settings/     kelas spatie/laravel-settings per kelompok Pengaturan
       Stats/        kueri statistik klik untuk dashboard
+      Reports/      sumber laporan layanan, daftar sumber (tag reports.unit_sources), penulis XLSX (ADR 0007)
       Catalog/      CatalogRepository dan DTO katalog tanpa URL aplikasi (ADR 0002)
       Data/         DTO readonly dari form
       Livewire/     Beranda dan halaman layanan
@@ -191,16 +194,20 @@ app/
     Persuratan/   register nomor surat keluar (S4: data dan penomoran; panel /persuratan di S5)
       Actions/      IssueLetterNumber, CancelLetterNumber, ImportClassifications
       Numbering/    LetterNumberFormatter (pola nomor, murni tanpa DB)
+      Reports/      LetterNumberSource (nomor surat per seksi untuk laporan pimpinan)
       Models/       surat_* (format, jenis naskah, counter, klasifikasi, register, template)
       database/     migrasi surat_* dan seeder (format, jenis naskah, klasifikasi dari CSV)
     Bmn/          barang, lokasi, peminjaman, dan perbaikan (S6: data dan Action; panel /bmn di S7)
       Actions/      RegisterItem, BorrowItem, ReturnItem, MoveItem, RecordRepair, UpdateRepairStatus
+      Reports/      ItemSource (BMN per seksi untuk laporan pimpinan)
       Models/       bmn_* (kategori, lokasi, barang, riwayat lokasi, pinjaman, perbaikan)
       database/     migrasi bmn_* dan seeder kategori
   Shared/
     Actions/      unggah, hapus, dan sajikan berkas; rekap harian dan pembersihan log
     Console/      hub:rollup-daily, hub:prune-logs, hub:prune-files, hub:health
-    Contracts/    EventRecorder, QrCodeGenerator, OfficeIpProvider, ClickRecorder, FileStorage, DailyRollup, RetentionTarget, StoredFileReferences, UnitReferences
+    Contracts/    EventRecorder, QrCodeGenerator, OfficeIpProvider, ClickRecorder, FileStorage, DailyRollup, RetentionTarget, StoredFileReferences, UnitReferences, UnitReportSource
+    Data/         ReportPeriod (bulan laporan, WITA)
+    Support/      UnitScope (cakupan unit pimpinan), UnitDirectory, IdentifierHasher, MetadataSanitizer
     Events/       DatabaseEventRecorder, RecordAppEvent, RecordBackupEvent, RecordSystemError, UnitChanged
     Files/        LocalFileStorage, UploadInspector, SvgSanitizer
     Http/         SecurityHeaders, ForceHttps, AssignRequestId, FileDownloadController (/berkas/{uuid})
@@ -213,7 +220,7 @@ tests/Arch           tes batas modul dan larangan global
 tests/Concurrency    tes konkurensi penomoran surat dan peminjaman barang (MySQL, proses paralel)
 ```
 
-Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md). Penomoran surat per jenis naskah dan penguncian counter dijelaskan di [ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md). Kode inventaris, peminjaman, dan perbaikan BMN dijelaskan di [ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md).
+Aturan ketergantungan antarmodul dijelaskan di [ADR 0001](docs/adr/0001-modular-monolith.md). Katalog tanpa URL dijelaskan di [ADR 0002](docs/adr/0002-katalog-tanpa-url-dan-placeholder-go.md). Login Google, TOTP, akun darurat, dan hasil pemeriksaan akses dijelaskan di [ADR 0003](docs/adr/0003-login-google-totp-dan-aturan-akses.md). Header keamanan, berkas, retensi setelah rekap, dan backup dijelaskan di [ADR 0004](docs/adr/0004-pengerasan-berkas-retensi-dan-backup.md). Penomoran surat per jenis naskah dan penguncian counter dijelaskan di [ADR 0005](docs/adr/0005-penomoran-surat-per-jenis-naskah.md). Kode inventaris, peminjaman, dan perbaikan BMN dijelaskan di [ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md). Cakupan unit pimpinan, dashboard pimpinan, dan laporan bulanan dijelaskan di [ADR 0007](docs/adr/0007-dashboard-pimpinan-dan-laporan-bulanan.md).
 
 Dokumen keamanan dan operasional:
 

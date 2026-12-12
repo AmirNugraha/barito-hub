@@ -9,6 +9,7 @@ use App\Modules\Hub\Filament\Widgets\ClicksByUnitTable;
 use App\Modules\Hub\Filament\Widgets\ClickSummaryWidget;
 use App\Modules\Hub\Stats\StatisticsFilter;
 use App\Shared\Models\Unit;
+use App\Shared\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -20,11 +21,31 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Dashboard /admin dengan statistik dasar klik per layanan, sumber, hasil, dan
  * seksi; bisa disaring per seksi dan periode (AC17). Statistik khusus
- * administrator.
+ * administrator. Pengguna yang hanya pimpinan diarahkan ke Dashboard pimpinan
+ * (halaman ini adalah beranda panel /admin, jadi tidak bisa ditutup dengan 403).
  */
 class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
+
+    public function mount(): void
+    {
+        if (self::isLeaderOnly()) {
+            $this->redirect(LeaderDashboard::getUrl());
+        }
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return ! self::isLeaderOnly();
+    }
+
+    private static function isLeaderOnly(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && $user->isLeader() && ! $user->isAdministrator() && ! $user->isServiceOperator();
+    }
 
     public function filtersForm(Schema $schema): Schema
     {

@@ -7,6 +7,7 @@ use App\Modules\Hub\Http\Controllers\Auth\LoginPageController;
 use App\Modules\Hub\Http\Controllers\Auth\LogoutController;
 use App\Modules\Hub\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Modules\Hub\Http\Controllers\GoController;
+use App\Modules\Hub\Http\Controllers\MonthlyReportDownloadController;
 use App\Modules\Hub\Livewire\Home;
 use App\Modules\Hub\Livewire\ServicePage;
 use Illuminate\Support\Facades\Route;
@@ -43,4 +44,10 @@ Route::middleware('web')->group(function (): void {
     });
 
     Route::post('/keluar', LogoutController::class)->middleware('auth')->name('logout');
+
+    // Laporan bulanan per seksi (S8a): hak unduh diperiksa MonthlyReportPolicy (cakupan unit dan TOTP).
+    Route::get('/admin/laporan-bulanan/{report}/unduh', MonthlyReportDownloadController::class)
+        ->middleware(['auth', 'throttle:files'])
+        ->whereNumber('report')
+        ->name('reports.monthly.download');
 });

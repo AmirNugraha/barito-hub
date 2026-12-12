@@ -14,6 +14,7 @@ enum FileCategory: string
     case EmployeeImport = 'employee_import';
     case LetterTemplate = 'letter_template';
     case ItemPhoto = 'item_photo';
+    case MonthlyReport = 'monthly_report';
 
     /**
      * @return array<string, list<string>> ekstensi => MIME yang diterima
@@ -41,6 +42,9 @@ enum FileCategory: string
             self::LetterTemplate => [
                 'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
             ],
+            self::MonthlyReport => [
+                'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+            ],
         };
     }
 
@@ -48,7 +52,7 @@ enum FileCategory: string
     {
         return match ($this) {
             self::IdentityLogo, self::EmployeeImport => 1024,
-            self::LetterTemplate => 10240,
+            self::LetterTemplate, self::MonthlyReport => 10240,
             self::ItemPhoto => 2048,
         };
     }
@@ -62,6 +66,8 @@ enum FileCategory: string
             self::LetterTemplate => FileClassification::Internal,
             // Foto barang BMN untuk pegawai yang login (S6; unggah di panel /bmn S7).
             self::ItemPhoto => FileClassification::Internal,
+            // Laporan bulanan per seksi dibuat sistem (S8a); diunduh lewat MonthlyReportPolicy.
+            self::MonthlyReport => FileClassification::Restricted,
         };
     }
 
@@ -77,6 +83,7 @@ enum FileCategory: string
             self::EmployeeImport => ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'],
             self::LetterTemplate => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
             self::ItemPhoto => ['image/jpeg', 'image/webp', 'image/png'],
+            self::MonthlyReport => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         };
 
         return $mimes;

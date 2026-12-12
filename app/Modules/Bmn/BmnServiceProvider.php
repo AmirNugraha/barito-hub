@@ -2,6 +2,7 @@
 
 namespace App\Modules\Bmn;
 
+use App\Modules\Bmn\Reports\ItemSource;
 use App\Modules\Bmn\Support\BmnUnitReferences;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,6 +17,9 @@ final class BmnServiceProvider extends ServiceProvider
     {
         // Seksi penanggung jawab barang tidak boleh dihapus (UnitPolicy).
         $this->app->tag([BmnUnitReferences::class], 'units.references');
+
+        // Angka BMN per seksi untuk dashboard pimpinan dan laporan bulanan (S8a).
+        $this->app->tag([ItemSource::class], 'reports.unit_sources');
     }
 
     public function boot(): void

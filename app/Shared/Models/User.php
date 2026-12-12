@@ -52,6 +52,8 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public const ROLE_BMN_OPERATOR = 'operator_bmn';
 
+    public const ROLE_LEADER = 'pimpinan';
+
     /**
      * Enam role sesuai bagian Pengguna dan peran di dokumen rancangan.
      *
@@ -59,7 +61,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
      */
     public const ROLES = [
         'pegawai',
-        'pimpinan',
+        self::ROLE_LEADER,
         'operator_layanan',
         self::ROLE_LETTER_OPERATOR,
         self::ROLE_BMN_OPERATOR,
@@ -110,10 +112,19 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->is_active && $this->hasRole(self::ROLE_BMN_OPERATOR);
     }
 
+    /**
+     * Pimpinan balai, kepala seksi, atau kepala subbagian: melihat dashboard dan
+     * laporan sesuai cakupan unitnya (UnitScope), tanpa hak ubah.
+     */
+    public function isLeader(): bool
+    {
+        return $this->is_active && $this->hasRole(self::ROLE_LEADER);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return match ($panel->getId()) {
-            'admin' => $this->isAdministrator() || $this->isServiceOperator(),
+            'admin' => $this->isAdministrator() || $this->isServiceOperator() || $this->isLeader(),
             default => false,
         };
     }

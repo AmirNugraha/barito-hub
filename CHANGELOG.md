@@ -6,6 +6,42 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), da
 
 ## [Unreleased]
 
+### Ditambahkan (S8a Penguatan lintas seksi: pimpinan, dashboard, dan laporan bulanan, Tahap 4, v1.3.0)
+
+- **Peran pimpinan dengan cakupan unit** ([ADR 0007](docs/adr/0007-dashboard-pimpinan-dan-laporan-bulanan.md)):
+  - `User::ROLE_LEADER` dan `isLeader()`;
+  - `App\Shared\Support\UnitScope`: administrator dan pimpinan di unit "melihat semua seksi" mendapat semua unit; kepala seksi atau subbagian hanya unitnya; selain itu kosong;
+  - query scope `apply()` dan filter aman `narrow()`.
+- **Pimpinan di `/admin` dengan TOTP**: hanya grup menu Pimpinan (Dashboard pimpinan dan Laporan bulanan). Menu lain tetap tertutup lewat Policy dan `canAccess`, dan beranda `/admin` mengarahkan pimpinan ke Dashboard pimpinan.
+- **Dashboard pimpinan hanya-baca (AC18)** di `/admin/pimpinan`:
+  - pemakaian layanan per seksi dan layanan;
+  - nomor surat per seksi dan jenis naskah (terpakai dan batal);
+  - BMN per seksi: barang aktif, dipinjam, terlambat kembali, rusak, diperbaiki, perbaikan selesai, dan biaya;
+  - tren 12 bulan per sumber;
+  - filter bulan dan seksi (seksi hanya untuk cakupan semua unit); polling 60 detik.
+- **Kontrak `UnitReportSource`** (tag `reports.unit_sources`): `ServiceUsageSource` (Hub), `LetterNumberSource` (Persuratan), `ItemSource` (BMN). Hub tidak memakai model modul lain.
+- **Laporan bulanan XLSX per seksi (AC18)**:
+  - perintah `hub:monthly-report` (`--period=YYYY-MM`, `--force`), dijadwalkan tiap tanggal 1 pukul 07.00 WITA untuk bulan lalu;
+  - satu rekap balai ditambah satu berkas per unit aktif; satu lembar per sumber ditambah lembar Keterangan (OpenSpout);
+  - tabel `monthly_reports` dan kategori berkas `monthly_report` (terbatas, disk privat);
+  - halaman Laporan bulanan dengan unduh sesuai cakupan (`MonthlyReportPolicy`, wajib TOTP);
+  - tombol **Buat ulang** untuk administrator dan pimpinan balai.
+- **Kejadian** `report.monthly.generated` dan `report.monthly.downloaded` di `app_events`.
+- **Berkas**: Action `StoreGeneratedFile` untuk berkas buatan sistem, dan `StreamStoredFile` (respons unduhan dipisah dari `ServeStoredFile`).
+- **Tes**:
+  - `tests/Feature/Hub/UnitScopeTest.php`, `LeaderReportSourcesTest.php`, `LeaderDashboardTest.php`, `MonthlyReportTest.php`;
+  - aturan arsitektur untuk sumber laporan dan `App\Shared\Data`;
+  - cakupan juga mengukur `app/Shared/Support`.
+
+### Diubah (S8a)
+
+- Dependensi `openspout/openspout` dicantumkan langsung di `composer.json`, karena kini dipakai aplikasi, bukan hanya oleh Filament.
+- Tes panel: peran pimpinan kini boleh membuka `/admin` (dengan menu terbatas).
+
+### Keamanan (S8a)
+
+- `laravel/framework` dinaikkan dari v13.45.0 ke v13.46.0, untuk menutup enam advisory tingkat sedang (diumumkan 9 Desember 2026) yang membuat langkah `composer audit` di CI gagal. Di antaranya: operator injection pada `whereRelation()`/`wherePivot()`, `X-Forwarded-Prefix` dari proxy tepercaya, dan open redirect pada `RedirectResponse::enforceSameOrigin()`.
+
 ### Ditambahkan (S6 BMN: data, peminjaman, dan perbaikan, Tahap 3, v1.2.0)
 
 - **Tabel `bmn_*`** di modul BMN ([ADR 0006](docs/adr/0006-bmn-peminjaman-perbaikan-dan-kode-inventaris.md)):

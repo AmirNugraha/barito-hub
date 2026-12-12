@@ -34,12 +34,12 @@ it('membuka dashboard dan menu Unit kerja untuk administrator', function () {
         ->assertSee('Seksi Rehabilitasi Hutan dan Lahan');
 });
 
-it('menolak pengguna tanpa peran administrator atau operator layanan', function (string $role) {
+it('menolak pengguna tanpa peran administrator, operator layanan, atau pimpinan', function (string $role) {
     $this->actingAs(createUserWithRole($role));
 
     $this->get('/admin')->assertForbidden();
     $this->get(UnitResource::getUrl('index'))->assertForbidden();
-})->with(array_values(array_diff(User::ROLES, [User::ROLE_ADMINISTRATOR, User::ROLE_SERVICE_OPERATOR])));
+})->with(array_values(array_diff(User::ROLES, [User::ROLE_ADMINISTRATOR, User::ROLE_SERVICE_OPERATOR, User::ROLE_LEADER])));
 
 it('membuka panel untuk operator layanan tetapi tidak menu Unit kerja', function () {
     $this->actingAs(createUserWithRole(User::ROLE_SERVICE_OPERATOR));

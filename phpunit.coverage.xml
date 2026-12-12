@@ -28,6 +28,7 @@
             <directory>app/Modules/Persuratan/Actions</directory>
             <directory>app/Shared/Actions</directory>
             <directory>app/Shared/Files</directory>
+            <directory>app/Shared/Support</directory>
         </include>
     </source>
     <php>

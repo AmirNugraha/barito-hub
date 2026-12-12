@@ -10,6 +10,7 @@ use App\Modules\Hub\Access\Rules\RoleRule;
 use App\Modules\Hub\Access\Rules\UnitRule;
 use App\Modules\Hub\Catalog\CatalogCache;
 use App\Modules\Hub\Console\EmergencyAdminCommand;
+use App\Modules\Hub\Console\MonthlyReportCommand;
 use App\Modules\Hub\Console\RefreshOfficeIpCommand;
 use App\Modules\Hub\Events\ApplicationOpened;
 use App\Modules\Hub\Filament\AdminPanelProvider;
@@ -23,6 +24,7 @@ use App\Modules\Hub\Infrastructure\ManualOfficeIpProvider;
 use App\Modules\Hub\Infrastructure\PhpHostResolver;
 use App\Modules\Hub\Listeners\RecordApplicationClick;
 use App\Modules\Hub\Policies\UserPolicy;
+use App\Modules\Hub\Reports\ServiceUsageSource;
 use App\Modules\Hub\Retention\ClickLogRetention;
 use App\Modules\Hub\Retention\LoginLogRetention;
 use App\Modules\Hub\Settings\DataSettings;
@@ -81,6 +83,9 @@ final class HubServiceProvider extends ServiceProvider
         // Berkas yang dirujuk lewat Pengaturan, bukan relasi fileable; dilindungi dari hub:prune-files.
         $this->app->tag([IdentityFileReferences::class], 'files.references');
 
+        // Angka per seksi untuk dashboard pimpinan dan laporan bulanan (S8a).
+        $this->app->tag([ServiceUsageSource::class], 'reports.unit_sources');
+
         $this->app->tag([ManualOfficeIpProvider::class, DdnsOfficeIpProvider::class], 'hub.office_ip_providers');
         $this->app->bind(OfficeNetworkRule::class, fn (Application $app): OfficeNetworkRule => new OfficeNetworkRule(
             $app->tagged('hub.office_ip_providers'),
@@ -105,6 +110,7 @@ final class HubServiceProvider extends ServiceProvider
         Gate::define('manageSettings', fn (User $user): bool => $user->isAdministrator());
         Gate::define('viewStatistics', fn (User $user): bool => $user->isAdministrator());
         Gate::define('viewAuditLog', fn (User $user): bool => $user->isAdministrator());
+        Gate::define('viewLeaderDashboard', fn (User $user): bool => $user->isAdministrator() || $user->isLeader());
 
         Event::listen(ApplicationOpened::class, RecordApplicationClick::class);
 
@@ -164,10 +170,12 @@ final class HubServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([RefreshOfficeIpCommand::class, EmergencyAdminCommand::class]);
+        $this->commands([RefreshOfficeIpCommand::class, EmergencyAdminCommand::class, MonthlyReportCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command(RefreshOfficeIpCommand::class)->everyFiveMinutes()->withoutOverlapping();
+            // Laporan bulan lalu, tanggal 1 pukul 07.00 WITA (zona waktu aplikasi).
+            $schedule->command(MonthlyReportCommand::class)->monthlyOn(1, '07:00')->withoutOverlapping();
         });
     }
 }

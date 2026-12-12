@@ -2,6 +2,7 @@
 
 namespace App\Modules\Persuratan;
 
+use App\Modules\Persuratan\Reports\LetterNumberSource;
 use App\Modules\Persuratan\Support\LetterUnitReferences;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,6 +17,9 @@ final class PersuratanServiceProvider extends ServiceProvider
     {
         // Unit yang dirujuk register nomor tidak boleh dihapus (UnitPolicy).
         $this->app->tag([LetterUnitReferences::class], 'units.references');
+
+        // Nomor surat per seksi untuk dashboard pimpinan dan laporan bulanan (S8a).
+        $this->app->tag([LetterNumberSource::class], 'reports.unit_sources');
     }
 
     public function boot(): void

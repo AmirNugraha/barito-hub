@@ -5,7 +5,7 @@ Petunjuk tetap untuk Claude Code di repositori ini. Baca file ini di awal setiap
 ## Konteks proyek
 - Barito Hub adalah portal internal BPDAS Barito (Kementerian Kehutanan) di `hub.bpdasbarito.or.id`. Isinya katalog layanan dan tautan aplikasi, login pegawai, serta modul Persuratan (register nomor) dan BMN.
 - Pemakainya lintas unit kerja: Pimpinan Balai, Subbagian Tata Usaha, Seksi Penguatan Kelembagaan, Seksi Perencanaan dan Evaluasi, dan Seksi Rehabilitasi Hutan dan Lahan.
-- Acuan tunggalnya adalah `docs/RANCANGAN-TEKNIS.md` (v1.6). Jika permintaan bertentangan dengan dokumen itu, berhenti dan tanyakan dulu; jangan menebak.
+- Acuan tunggalnya adalah `docs/RANCANGAN-TEKNIS.md` (v1.7). Jika permintaan bertentangan dengan dokumen itu, berhenti dan tanyakan dulu; jangan menebak.
 - Pengerjaan mengikuti sprint di bagian "Urutan implementasi (backlog per sprint)". Kerjakan hanya cakupan sprint yang sedang diminta.
 
 ## Stack (jangan diganti tanpa persetujuan)

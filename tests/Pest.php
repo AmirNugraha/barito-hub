@@ -1,15 +1,21 @@
 <?php
 
 use App\Modules\Bmn\Actions\BorrowItem;
+use App\Modules\Bmn\Actions\RecordRepair;
 use App\Modules\Bmn\Actions\RegisterItem;
+use App\Modules\Bmn\Actions\UpdateRepairStatus;
 use App\Modules\Bmn\Data\ItemData;
 use App\Modules\Bmn\Data\LoanData;
+use App\Modules\Bmn\Data\RepairData;
+use App\Modules\Bmn\Data\RepairProgressData;
 use App\Modules\Bmn\database\seeders\BmnSeeder;
 use App\Modules\Bmn\Models\Category;
 use App\Modules\Bmn\Models\Item;
 use App\Modules\Bmn\Models\Loan;
 use App\Modules\Bmn\Models\Location;
+use App\Modules\Hub\Models\Application;
 use App\Modules\Hub\Models\Service;
+use App\Modules\Persuratan\Actions\CancelLetterNumber;
 use App\Modules\Persuratan\Actions\IssueLetterNumber;
 use App\Modules\Persuratan\Data\IssueNumberData;
 use App\Modules\Persuratan\database\seeders\PersuratanSeeder;
@@ -72,11 +78,21 @@ function createUserWithRole(string $role, array $attributes = []): User
 
     $factory = User::factory()->withRole($role);
 
-    if (in_array($role, [User::ROLE_ADMINISTRATOR, User::ROLE_SERVICE_OPERATOR, User::ROLE_LETTER_OPERATOR, User::ROLE_BMN_OPERATOR], true)) {
+    if (in_array($role, [User::ROLE_ADMINISTRATOR, User::ROLE_SERVICE_OPERATOR, User::ROLE_LETTER_OPERATOR, User::ROLE_BMN_OPERATOR, User::ROLE_LEADER], true)) {
         $factory = $factory->withTwoFactor();
     }
 
     return $factory->create($attributes);
+}
+
+/**
+ * Pimpinan di unit berkode $unitCode (PIMP = pimpinan balai, melihat semua seksi).
+ */
+function createLeader(string $unitCode, array $attributes = []): User
+{
+    return createUserWithRole(User::ROLE_LEADER, array_merge([
+        'unit_id' => Unit::query()->where('code', $unitCode)->value('id'),
+    ], $attributes));
 }
 
 function createServiceOperator(Service ...$services): User
@@ -189,6 +205,58 @@ function borrowItem(User $operator, Item $item, ?User $borrower = null, array $o
         'purpose' => 'Survei lapangan persemaian',
         'due_at' => now()->addDays(3)->toDateString(),
     ], $overrides)));
+}
+
+/*
+| S8a: data contoh lintas modul untuk dashboard pimpinan dan laporan bulanan.
+| Waktu tes dibekukan pada 12-12-2026; bulan laporan November 2026. Angka yang
+| diharapkan: lihat ringkasan di tests/Feature/Hub/LeaderReportSourcesTest.php.
+*/
+function seedLeaderReportData(): void
+{
+    test()->travelTo('2026-12-12 09:00:00');
+    seedPersuratan();
+    seedBmn();
+
+    $tu = (int) Unit::query()->where('code', 'TU')->value('id');
+    $rhl = (int) Unit::query()->where('code', 'RHL')->value('id');
+
+    // Layanan: rekap harian (hari yang sudah lewat).
+    $app = Application::factory()->for(Service::factory()->state(['name' => 'Layanan contoh']))->create();
+    $click = fn (string $date, ?int $unitId, string $result, int $total) => DB::table('click_stats_daily')->insert([
+        'date' => $date, 'service_id' => $app->service_id, 'application_id' => $app->id, 'unit_id' => $unitId,
+        'source' => 'web', 'result' => $result, 'total' => $total,
+    ]);
+    $click('2026-11-05', $tu, 'allowed', 5);
+    $click('2026-11-05', $tu, 'unit_denied', 1);
+    $click('2026-11-20', $rhl, 'allowed', 3);
+    $click('2026-11-21', null, 'allowed', 2);
+    $click('2026-10-15', $tu, 'allowed', 7);
+
+    // Persuratan: dua nomor TU (satu dibatalkan), satu RHL, satu TU di bulan Desember.
+    $letters = createLetterOperator();
+    issueLetter($letters, ['letter_date' => '2026-11-03']);
+    $cancelled = issueLetter($letters, ['letter_date' => '2026-11-04']);
+    app(CancelLetterNumber::class)($letters, $cancelled, 'Salah tujuan surat, nomor dibatalkan');
+    issueLetter($letters, ['letter_date' => '2026-11-10', 'unit_id' => $rhl, 'document_type_id' => typeId('ND')]);
+    issueLetter($letters, ['letter_date' => '2026-12-01']);
+
+    // BMN: dua barang TU (satu rusak ringan, satu terlambat kembali), satu barang RHL
+    // yang selesai diperbaiki pada November dengan biaya Rp450.000.
+    $bmn = createBmnOperator();
+    $laptop = registerItem($bmn, ['name' => 'Laptop TU']);
+    registerItem($bmn, ['name' => 'Printer TU', 'condition' => 'rusak_ringan']);
+    $camera = registerItem($bmn, ['name' => 'Kamera RHL', 'unit_id' => $rhl]);
+
+    test()->travelTo('2026-11-15 10:00:00');
+    $repair = app(RecordRepair::class)($bmn, $camera, RepairData::fromInput(['problem' => 'Lensa macet', 'technician_or_vendor' => 'Bengkel kamera']));
+    test()->travelTo('2026-11-20 10:00:00');
+    app(UpdateRepairStatus::class)($bmn, $repair, RepairProgressData::fromInput(['status' => 'selesai', 'action_taken' => 'Ganti motor lensa', 'cost' => '450000']));
+
+    test()->travelTo('2026-12-01 10:00:00');
+    borrowItem($bmn, $laptop, null, ['due_at' => '2026-12-05']);
+
+    test()->travelTo('2026-12-12 09:00:00');
 }
 
 /*

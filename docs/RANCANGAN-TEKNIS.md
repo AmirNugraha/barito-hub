@@ -2,7 +2,7 @@
 
 Dec 8, 2026 · @BPDAS BARITO
 
-**Status: Versi 1.6 (12 Desember 2026), menambah keputusan S6 BMN; versi 1.5 (11 Desember 2026) menyesuaikan model data dengan hasil S0 sampai S3 dan keputusan S4 Persuratan (lihat Riwayat revisi). Versi 1.4 final untuk review (8 Desember 2026) menambah pemakaian lintas seksi dan tahapan pengembangan v1.0 sampai v1.3. Konsep sistem sudah disetujui pimpinan pada 8 Desember 2026. Rancangan sudah dicocokkan dengan seluruh regulasi SPBE yang berlaku (lihat Matriks kepatuhan SPBE); MVP hanya memakai penyimpanan di Indonesia; fitur yang rumit disimpan sebagai konsep.** Dokumen ini menjadi acuan tunggal untuk implementasi dan untuk menyusun prompt Claude Code di VS Code. Setelah disetujui, setiap perubahan dicatat sebagai revisi (v1.1, v1.2, dan seterusnya) dan keputusan penting ditulis sebagai ADR di `docs/adr`.
+**Status: Versi 1.7 (12 Desember 2026), menambah keputusan S8a dashboard pimpinan dan laporan bulanan; versi 1.6 (12 Desember 2026) menambah keputusan S6 BMN; versi 1.5 (11 Desember 2026) menyesuaikan model data dengan hasil S0 sampai S3 dan keputusan S4 Persuratan (lihat Riwayat revisi). Versi 1.4 final untuk review (8 Desember 2026) menambah pemakaian lintas seksi dan tahapan pengembangan v1.0 sampai v1.3. Konsep sistem sudah disetujui pimpinan pada 8 Desember 2026. Rancangan sudah dicocokkan dengan seluruh regulasi SPBE yang berlaku (lihat Matriks kepatuhan SPBE); MVP hanya memakai penyimpanan di Indonesia; fitur yang rumit disimpan sebagai konsep.** Dokumen ini menjadi acuan tunggal untuk implementasi dan untuk menyusun prompt Claude Code di VS Code. Setelah disetujui, setiap perubahan dicatat sebagai revisi (v1.1, v1.2, dan seterusnya) dan keputusan penting ditulis sebagai ADR di `docs/adr`.
 
 ## Ringkasan
 
@@ -778,6 +778,14 @@ Barito Hub dipakai oleh seluruh subbagian, seksi, dan kelompok jabatan fungsiona
 - Akses layanan bisa dibatasi per seksi, selain per peran dan jaringan.
 - Data modul mencatat seksi: nomor surat per seksi pengusul (kode unit masuk ke nomor), barang BMN per seksi penanggung jawab.
 - Pimpinan melihat rekap sesuai cakupannya: pimpinan balai semua seksi, kepala seksi atau subbagian seksinya sendiri.
+
+Catatan v1.7 (ADR 0007):
+
+- Pimpinan masuk panel `/admin` dengan TOTP, tetapi hanya melihat Dashboard pimpinan (`/admin/pimpinan`) dan Laporan bulanan (`/admin/laporan-bulanan`). Panel tetap tiga.
+- Cakupan ditentukan `UnitScope` (Shared): administrator dan unit `sees_all_units` melihat semua unit; pimpinan lain hanya unitnya.
+- Angka per seksi disediakan tiap modul lewat kontrak `UnitReportSource`, sehingga Hub tidak memakai model modul lain.
+- Laporan bulanan XLSX disimpan sebagai berkas terbatas di tabel `monthly_reports` (period, unit_id null = rekap balai, scope_key unik, stored_file_id, generated_at, generated_by). Dibuat `hub:monthly-report` tiap tanggal 1 pukul 07.00 WITA, atau dibuat ulang oleh administrator dan pimpinan balai.
+- Posisi barang BMN adalah keadaan saat laporan dibuat; biaya perbaikan menurut tanggal selesai.
 - Setiap seksi menunjuk satu penghubung untuk uji coba, umpan balik, dan sosialisasi.
 
 **Unit kerja BPDAS Barito** (data awal UnitSeeder; kode bisa diubah administrator agar sesuai kode unit di tata naskah dinas)
@@ -929,6 +937,7 @@ Dengan matriks ini, tidak ada kewajiban SPBE yang belum punya pemenuhan. Sisanya
 | 1.4 | 8 Desember 2026 | Versi final untuk review: pemakaian lintas seksi, tahapan pengembangan v1.0 sampai v1.3 |
 | 1.5 | 11 Desember 2026 | Menyesuaikan Model data dengan hasil S0 sampai S3 dan keputusan S4 Persuratan: `click_stats_daily.unit_id` untuk statistik per seksi, tabel `daily_rollups`, kolom Google Drive di `stored_files` ditunda ke Tahap 5, baris `app_events` hanya dihapus `hub:prune-logs` setelah harinya direkap (ADR 0004), backup berkas harian bersama database dan disimpan 30 hari, berkas yatim dibersihkan setelah 24 jam. Persuratan: tabel jenis naskah, urutan nomor per jenis naskah dan tahun tanggal surat, `{jenis}` wajib di pola nomor, versi template di tabel sendiri (ADR 0005) |
 | 1.6 | 12 Desember 2026 | S6 BMN: kode inventaris untuk label QR, foto lewat `stored_files`, satu pinjaman dan satu perbaikan terbuka per barang (kolom generated berindeks unik), barang rusak berat tidak bisa dipinjam, pemetaan tahap perbaikan ke status barang (ADR 0006) |
+| 1.7 | 12 Desember 2026 | S8a: pimpinan di `/admin` dengan menu terbatas dan TOTP, cakupan unit lewat `UnitScope`, kontrak `UnitReportSource` per modul, tabel `monthly_reports` dan laporan bulanan XLSX terbatas tiap tanggal 1 pukul 07.00 WITA; S8 dipecah menjadi S8a dan S8b (favorit, usulan layanan, cek status) (ADR 0007) |
 
 ## Pertanyaan terbuka
 

@@ -11,7 +11,6 @@ use App\Shared\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,6 +23,7 @@ final class ServeStoredFile
     public function __construct(
         private readonly FileStorage $storage,
         private readonly EventRecorder $events,
+        private readonly StreamStoredFile $stream,
     ) {}
 
     public function __invoke(?User $user, string $id): StreamedResponse
@@ -46,39 +46,6 @@ final class ServeStoredFile
             ]);
         }
 
-        $stream = $this->storage->readStream($file->path);
-
-        return new StreamedResponse(function () use ($stream): void {
-            fpassthru($stream);
-            fclose($stream);
-        }, 200, $this->headers($file));
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function headers(StoredFile $file): array
-    {
-        $inline = $file->category->isImage();
-        $ascii = Str::ascii($file->original_name);
-        $headers = [
-            'Content-Type' => $file->mime,
-            'Content-Length' => (string) $file->size,
-            'Content-Disposition' => HeaderUtils::makeDisposition(
-                $inline ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
-                $file->original_name,
-                preg_replace('/[^\x20-\x7e]|[%\/\\\\]/', '_', $ascii) ?: 'berkas',
-            ),
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => $file->classification === FileClassification::Public ? 'public, max-age=86400' : 'private, no-store',
-            'ETag' => '"'.$file->sha256.'"',
-        ];
-
-        if ($file->isSvg()) {
-            // SVG yang dibuka langsung tidak boleh menjalankan apa pun.
-            $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-        }
-
-        return $headers;
+        return ($this->stream)($file);
     }
 }
